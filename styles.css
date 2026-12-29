@@ -203,6 +203,79 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.member-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.member-name {
+  margin: 0;
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.member-switch {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.member-switch label {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.member-switch select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.auth-gate {
+  width: min(720px, calc(100% - 32px));
+  margin: 20px auto max(32px, env(safe-area-inset-bottom));
+  min-width: 0;
+}
+
+.auth-card,
+.auth-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.auth-form + .auth-form {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.alert-card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.alert-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
 }
 
 button {
@@ -1643,19 +1716,29 @@ body.help-open {
   .transfer-reset button,
   .import-preview .form-actions button,
   .shortcut-help-actions button,
-  .actions button {
+  .actions button,
+  .member-bar button,
+  .auth-form .form-actions button {
+    width: 100%;
+  }
+
+  .member-bar,
+  .member-switch,
+  .member-switch select {
     width: 100%;
   }
 }
 
 @media (max-width: 375px) {
   .topbar,
-  .container {
+  .container,
+  .auth-gate {
     padding-left: 10px;
     padding-right: 10px;
   }
 
-  .container {
+  .container,
+  .auth-gate {
     width: min(1120px, calc(100% - 20px));
     gap: 12px;
   }
@@ -1747,6 +1830,8 @@ body.help-open {
 
   .no-print,
   .skip-link,
+  .auth-gate,
+  .member-bar,
   .actions,
   .budget-form,
   .filter-form,

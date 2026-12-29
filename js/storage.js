@@ -1,5 +1,8 @@
 (function (global) {
   const STORAGE_KEY = "ogrenci_butce_v1";
+  const DATA_PREFIX = "data:";
+  const USER_ID_PATTERN = /^user-[a-z0-9-]{4,56}$/;
+  let activeUserId = null;
   const MAX_RAW_LENGTH = 768000;
   const MAX_ITEMS = 500;
   const DEFAULT_BUDGET = 12000;
@@ -1190,7 +1193,34 @@
     };
   }
 
-  function readRaw() {
+  function isSafeUserId(value) {
+    return typeof value === "string" && USER_ID_PATTERN.test(value);
+  }
+
+  function dataKeyFor(userId) {
+    if (!isSafeUserId(userId)) {
+      return null;
+    }
+    return DATA_PREFIX + userId;
+  }
+
+  function getActiveUserId() {
+    return activeUserId;
+  }
+
+  function setActiveUserId(userId) {
+    if (userId == null || userId === "") {
+      activeUserId = null;
+      return true;
+    }
+    if (!isSafeUserId(userId)) {
+      return false;
+    }
+    activeUserId = userId;
+    return true;
+  }
+
+  function readLegacyRaw() {
     try {
       return localStorage.getItem(STORAGE_KEY);
     } catch (err) {
@@ -1198,17 +1228,59 @@
     }
   }
 
-  function saveState(state) {
-    const normalized = normalizeState(state).state;
+  function readRawForUser(userId) {
+    const key = dataKeyFor(userId);
+    if (!key) {
+      return null;
+    }
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+      return localStorage.getItem(key);
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function writeRawForUser(userId, raw) {
+    const key = dataKeyFor(userId);
+    if (!key || typeof raw !== "string") {
+      return false;
+    }
+    try {
+      localStorage.setItem(key, raw);
       return true;
     } catch (err) {
       return false;
     }
   }
 
+  function readRaw() {
+    if (!activeUserId) {
+      return null;
+    }
+    return readRawForUser(activeUserId);
+  }
+
+  function saveState(state) {
+    if (!activeUserId) {
+      return false;
+    }
+    const normalized = normalizeState(state).state;
+    try {
+      return writeRawForUser(activeUserId, JSON.stringify(normalized));
+    } catch (err) {
+      return false;
+    }
+  }
+
   function loadState() {
+    if (!activeUserId) {
+      const state = defaultState();
+      return {
+        state: state,
+        meta: { source: "empty", droppedItems: 0, recovered: false }
+      };
+    }
+
     const raw = readRaw();
     if (raw == null || raw === "") {
       const state = defaultState();
@@ -1243,8 +1315,37 @@
     };
   }
 
+  function migrateLegacyToUser(userId) {
+    if (!isSafeUserId(userId)) {
+      return { ok: false, migrated: false, reason: "user" };
+    }
+    const existing = readRawForUser(userId);
+    if (existing != null && existing !== "") {
+      return { ok: true, migrated: false, reason: "occupied" };
+    }
+    const legacyRaw = readLegacyRaw();
+    if (legacyRaw == null || legacyRaw === "") {
+      return { ok: true, migrated: false, reason: "empty" };
+    }
+    const parsed = safeParseJson(legacyRaw);
+    if (!parsed.ok) {
+      return { ok: true, migrated: false, reason: "legacy-invalid" };
+    }
+    const normalized = normalizeState(parsed.value).state;
+    const written = writeRawForUser(userId, JSON.stringify(normalized));
+    return { ok: written, migrated: written, reason: written ? "copied" : "write" };
+  }
+
   global.BudgetStorage = {
     STORAGE_KEY: STORAGE_KEY,
+    DATA_PREFIX: DATA_PREFIX,
+    isSafeUserId: isSafeUserId,
+    dataKeyFor: dataKeyFor,
+    getActiveUserId: getActiveUserId,
+    setActiveUserId: setActiveUserId,
+    readLegacyRaw: readLegacyRaw,
+    readRawForUser: readRawForUser,
+    migrateLegacyToUser: migrateLegacyToUser,
     MAX_RAW_LENGTH: MAX_RAW_LENGTH,
     MAX_ITEMS: MAX_ITEMS,
     MAX_NOTE: MAX_NOTE,

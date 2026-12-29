@@ -18,6 +18,15 @@
       <p class="muted">Bartın MYO — tarayıcıda çalışan yerel bütçe paneli</p>
     </div>
     <div class="actions">
+      <div id="member-bar" class="member-bar" hidden>
+        <p id="member-name" class="member-name"></p>
+        <div class="member-switch">
+          <label for="member-switch">Üye değiştir</label>
+          <select id="member-switch"></select>
+        </div>
+        <button type="button" id="btn-switch-user" class="btn-secondary">Geç</button>
+        <button type="button" id="btn-logout" class="btn-secondary">Çıkış</button>
+      </div>
       <button
         id="btn-shortcuts"
         type="button"
@@ -31,9 +40,67 @@
     </div>
   </header>
 
-  <main id="icerik" class="container" tabindex="-1">
+  <section id="auth-gate" class="auth-gate" aria-labelledby="auth-title">
+    <div class="card auth-card">
+      <h2 id="auth-title">Üye girişi</h2>
+      <p class="muted">Her üyenin gelir, gider, bütçe, kategori, abonelik, gelir kuralı, kart ve tema verisi ayrı saklanır.</p>
+      <p id="auth-migrate-note" class="banner" hidden></p>
+      <form id="login-form" class="auth-form" novalidate>
+        <h3>Giriş yap</h3>
+        <div class="field">
+          <label for="login-username">Kullanıcı adı</label>
+          <input id="login-username" name="username" type="text" maxlength="24" autocomplete="username" aria-describedby="err-login-username" />
+          <p id="err-login-username" class="field-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="login-password">Şifre</label>
+          <input id="login-password" name="password" type="password" maxlength="64" autocomplete="current-password" aria-describedby="err-login-password" />
+          <p id="err-login-password" class="field-error" hidden></p>
+        </div>
+        <div class="form-actions">
+          <button type="submit" id="btn-login">Giriş yap</button>
+        </div>
+      </form>
+      <form id="register-form" class="auth-form" novalidate>
+        <h3>Üye oluştur</h3>
+        <div class="field">
+          <label for="register-username">Kullanıcı adı</label>
+          <input id="register-username" name="username" type="text" maxlength="24" autocomplete="username" aria-describedby="err-register-username" />
+          <p id="err-register-username" class="field-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="register-password">Şifre</label>
+          <input id="register-password" name="password" type="password" maxlength="64" autocomplete="new-password" aria-describedby="err-register-password" />
+          <p id="err-register-password" class="field-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="register-password-confirm">Şifre tekrar</label>
+          <input id="register-password-confirm" name="passwordConfirm" type="password" maxlength="64" autocomplete="new-password" aria-describedby="err-register-password-confirm" />
+          <p id="err-register-password-confirm" class="field-error" hidden></p>
+        </div>
+        <div class="form-actions">
+          <button type="submit" id="btn-register">Üye oluştur</button>
+        </div>
+      </form>
+      <p id="auth-status" class="form-status" role="status"></p>
+    </div>
+  </section>
+
+  <main id="icerik" class="container" tabindex="-1" hidden>
     <p id="status-banner" class="banner" role="status" aria-live="polite">Durum: Panel hazır. Tema ve ızgara yüklendi.</p>
     <p class="print-only print-note">Yazdırma özeti: aylık bütçe, grafikler ve işlem listesi. Formlar ve yedekleme araçları gizlenir.</p>
+
+    <section class="card alert-card" aria-labelledby="alert-title">
+      <div class="alert-head">
+        <h2 id="alert-title">Geldi / Yaklaşıyor</h2>
+        <span id="alert-count-badge" class="status-badge" data-level="ok">Uyarı yok</span>
+      </div>
+      <p id="alert-caption" class="muted">Üyelik, gelir yatırma ve kart kesim/son ödeme tarihleri için kalan gün.</p>
+      <div id="alert-empty" class="empty-state" role="status">
+        <p id="alert-empty-text" class="empty-state-text">Bugün gelen veya 3 gün içinde yaklaşan üyelik, gelir ya da kart tarihi yok.</p>
+      </div>
+      <ul id="alert-list" class="rule-list" aria-labelledby="alert-title" hidden></ul>
+    </section>
 
     <section class="budget-summary" aria-labelledby="budget-summary-title">
       <div class="budget-summary-head">
@@ -652,7 +719,7 @@
 
     <section class="card transfer-card no-print" aria-labelledby="transfer-title">
       <h2 id="transfer-title">Yedekleme ve sıfırlama</h2>
-      <p class="muted">JSON yedek alın, işlemleri CSV olarak dışa aktarın, JSON yedekten geri yükleyin veya tüm veriyi güvenle sıfırlayın.</p>
+      <p class="muted">JSON yedek alın, işlemleri CSV olarak dışa aktarın, JSON yedekten geri yükleyin veya bu üyenin verisini güvenle sıfırlayın. Aktarım ve sıfırlama yalnızca aktif üyeyi etkiler.</p>
       <p id="transfer-status" class="form-status" role="status">Yedekleme hazır. Dışa aktarma mevcut kayıtları değiştirmez.</p>
       <div class="transfer-actions">
         <button type="button" id="btn-export-json">JSON dışa aktar</button>
@@ -677,8 +744,8 @@
         </div>
       </div>
       <div class="transfer-reset">
-        <p class="muted">Sıfırlama işlemleri, özel kategorileri, üyelikleri, gelir kurallarını, kredi kartı kayıtlarını ve aylık bütçeyi varsayılana döndürür. Tema tercihi korunur.</p>
-        <button type="button" id="btn-reset-data" class="btn-danger">Tüm veriyi sıfırla</button>
+        <p class="muted">Sıfırlama bu üyenin işlemlerini, özel kategorilerini, üyeliklerini, gelir kurallarını, kredi kartı kayıtlarını ve aylık bütçesini varsayılana döndürür. Tema tercihi ve diğer üyelerin verisi korunur.</p>
+        <button type="button" id="btn-reset-data" class="btn-danger">Bu üyenin verisini sıfırla</button>
       </div>
     </section>
   </main>
@@ -704,6 +771,8 @@
   </div>
 
   <script src="js/storage.js"></script>
+  <script src="js/users.js"></script>
+  <script src="js/alerts.js"></script>
   <script src="js/categories.js"></script>
   <script src="js/list.js"></script>
   <script src="js/summary.js"></script>

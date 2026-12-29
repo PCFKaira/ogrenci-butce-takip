@@ -193,13 +193,53 @@
   const creditCardApi = window.BudgetCreditCard;
   const transferApi = window.BudgetTransfer;
   const shortcutsApi = window.BudgetShortcuts;
+  const usersApi = window.BudgetUsers;
+  const alertsApi = window.BudgetAlerts;
+  const authGate = document.getElementById("auth-gate");
+  const authMigrateNote = document.getElementById("auth-migrate-note");
+  const loginForm = document.getElementById("login-form");
+  const registerForm = document.getElementById("register-form");
+  const loginUsername = document.getElementById("login-username");
+  const loginPassword = document.getElementById("login-password");
+  const registerUsername = document.getElementById("register-username");
+  const registerPassword = document.getElementById("register-password");
+  const registerPasswordConfirm = document.getElementById("register-password-confirm");
+  const authStatus = document.getElementById("auth-status");
+  const memberBar = document.getElementById("member-bar");
+  const memberName = document.getElementById("member-name");
+  const memberSwitch = document.getElementById("member-switch");
+  const switchUserButton = document.getElementById("btn-switch-user");
+  const logoutButton = document.getElementById("btn-logout");
+  const mainContent = document.getElementById("icerik");
+  const alertCaption = document.getElementById("alert-caption");
+  const alertBadge = document.getElementById("alert-count-badge");
+  const alertEmpty = document.getElementById("alert-empty");
+  const alertEmptyText = document.getElementById("alert-empty-text");
+  const alertList = document.getElementById("alert-list");
+  const authErrors = {
+    loginUsername: document.getElementById("err-login-username"),
+    loginPassword: document.getElementById("err-login-password"),
+    registerUsername: document.getElementById("err-register-username"),
+    registerPassword: document.getElementById("err-register-password"),
+    registerPasswordConfirm: document.getElementById("err-register-password-confirm")
+  };
+  const authInputs = {
+    loginUsername: loginUsername,
+    loginPassword: loginPassword,
+    registerUsername: registerUsername,
+    registerPassword: registerPassword,
+    registerPasswordConfirm: registerPasswordConfirm
+  };
 
-  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi || !chartApi || !trendApi || !filterApi || !sampleApi || !subscriptionApi || !incomePlanApi || !creditCardApi || !transferApi || !shortcutsApi) {
+  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi || !chartApi || !trendApi || !filterApi || !sampleApi || !subscriptionApi || !incomePlanApi || !creditCardApi || !transferApi || !shortcutsApi || !usersApi || !alertsApi) {
     return;
   }
 
-  const loaded = storage.loadState();
+  const boot = usersApi.bootstrap();
+  let loaded = storage.loadState();
   let state = loaded.state;
+  let sessionUser = boot.user;
+  let migrationInfo = boot.migration;
   if (!Array.isArray(state.categories) || state.categories.length === 0) {
     state.categories = storage.CATEGORIES.slice();
   }
@@ -302,6 +342,7 @@
     const regions = [
       document.querySelector(".skip-link"),
       document.querySelector(".topbar"),
+      document.getElementById("auth-gate"),
       document.getElementById("icerik")
     ];
     for (let i = 0; i < regions.length; i += 1) {
@@ -590,6 +631,20 @@
     syncBudgetInput();
   }
 
+  function renderAlertsPanel() {
+    alertsApi.renderAlerts(
+      {
+        caption: alertCaption,
+        badge: alertBadge,
+        empty: alertEmpty,
+        emptyText: alertEmptyText,
+        list: alertList
+      },
+      state,
+      storage.todayStamp()
+    );
+  }
+
   function renderStoredSummary() {
     renderCategories();
     renderTransactionList();
@@ -598,6 +653,7 @@
     renderBudgetKpis();
     renderPlanPanels();
     renderCreditCardPanel();
+    renderAlertsPanel();
   }
 
   function renderCategoryChart() {
@@ -1183,6 +1239,9 @@
   }
 
   function persistState() {
+    if (!sessionUser || !storage.getActiveUserId || storage.getActiveUserId() !== sessionUser.id) {
+      return false;
+    }
     return storage.saveState(state);
   }
 
@@ -1456,7 +1515,7 @@
 
   function resetAllData() {
     const confirmed = window.confirm(
-      "Tüm işlemler, özel kategoriler, üyelikler, gelir kuralları, kredi kartı kayıtları ve aylık bütçe sıfırlansın mı? Tema tercihi korunur. Bu işlem geri alınabilir."
+      "Bu üyenin işlemleri, özel kategorileri, üyelikleri, gelir kuralları, kredi kartı kayıtları ve aylık bütçesi sıfırlansın mı? Tema tercihi ve diğer üyelerin verisi korunur. Bu işlem geri alınabilir."
     );
     if (!confirmed) {
       setTransferStatus("Sıfırlama iptal edildi.");
@@ -1480,8 +1539,8 @@
     }
 
     showStateUndo(previous, "Tüm veri sıfırlandı. Kısa süre içinde geri alabilirsiniz.");
-    setTransferStatus("Tüm veri güvenle sıfırlandı. Tema tercihi korundu.");
-    setBanner("Durum: Tüm veri sıfırlandı. Geri almak için Geri al düğmesini kullanın.", "warn");
+    setTransferStatus("Bu üyenin verisi güvenle sıfırlandı. Tema tercihi korundu.");
+    setBanner("Durum: Bu üyenin verisi sıfırlandı. Geri almak için Geri al düğmesini kullanın.", "warn");
   }
 
   function showBulkUndo(previousItems, message) {
@@ -1654,6 +1713,10 @@
     themeNote = next === "dark" ? "Koyu tema etkin." : "Açık tema etkin.";
 
     if (persist) {
+      if (!sessionUser) {
+        setBanner("Durum: " + themeNote, "info");
+        return;
+      }
       const saved = persistState();
       if (!saved) {
         setBanner("Durum: " + themeNote + " Tema kaydedilemedi.", "warn");
@@ -3396,6 +3459,13 @@
         }
         return false;
       }
+      if (!sessionUser) {
+        if (action === "theme") {
+          applyTheme(root.dataset.theme === "dark" ? "light" : "dark", false);
+          return true;
+        }
+        return true;
+      }
       if (action === "new") {
         focusTransactionForm();
         return true;
@@ -3481,8 +3551,307 @@
     incomeRuleCategory.value = "Burs";
   }
 
-  renderStoredSummary();
-  applyTheme(state.theme || root.dataset.theme || "dark", false);
+  function setAuthStatus(message) {
+    if (authStatus) {
+      authStatus.textContent = message || "";
+    }
+  }
+
+  function clearAuthErrors() {
+    const keys = Object.keys(authErrors);
+    for (let i = 0; i < keys.length; i += 1) {
+      const key = keys[i];
+      if (authErrors[key]) {
+        authErrors[key].hidden = true;
+        authErrors[key].textContent = "";
+      }
+      if (authInputs[key]) {
+        authInputs[key].removeAttribute("aria-invalid");
+      }
+    }
+  }
+
+  function showAuthErrors(errors, prefix) {
+    const map = errors && typeof errors === "object" ? errors : {};
+    if (map.username && authErrors[prefix + "Username"]) {
+      authErrors[prefix + "Username"].hidden = false;
+      authErrors[prefix + "Username"].textContent = map.username;
+      if (authInputs[prefix + "Username"]) {
+        authInputs[prefix + "Username"].setAttribute("aria-invalid", "true");
+      }
+    }
+    if (map.password && authErrors[prefix + "Password"]) {
+      authErrors[prefix + "Password"].hidden = false;
+      authErrors[prefix + "Password"].textContent = map.password;
+      if (authInputs[prefix + "Password"]) {
+        authInputs[prefix + "Password"].setAttribute("aria-invalid", "true");
+      }
+    }
+    if (map.passwordConfirm && authErrors.registerPasswordConfirm) {
+      authErrors.registerPasswordConfirm.hidden = false;
+      authErrors.registerPasswordConfirm.textContent = map.passwordConfirm;
+      if (registerPasswordConfirm) {
+        registerPasswordConfirm.setAttribute("aria-invalid", "true");
+      }
+    }
+    const message = map.form || map.username || map.password || map.passwordConfirm || "Giriş yapılamadı.";
+    setAuthStatus(message);
+  }
+
+  function renderMemberSwitch() {
+    if (!memberSwitch) {
+      return;
+    }
+    const users = usersApi.listUsers();
+    memberSwitch.replaceChildren();
+    const fragment = document.createDocumentFragment();
+    for (let i = 0; i < users.length; i += 1) {
+      const option = document.createElement("option");
+      option.value = users[i].id;
+      option.textContent = users[i].displayName || users[i].username;
+      fragment.appendChild(option);
+    }
+    memberSwitch.appendChild(fragment);
+    if (sessionUser) {
+      memberSwitch.value = sessionUser.id;
+    }
+  }
+
+  function resetEphemeralUi() {
+    hideUndoBar();
+    hideImportPreview();
+    clearImportError();
+    resetImportInput();
+    if (editingId || editingCardId) {
+      setEditMode(null);
+    }
+    editingSubscriptionId = null;
+    editingIncomeRuleId = null;
+    selectedStatementPeriod = "";
+    listFilters = filterApi.defaultFilters();
+    filterApi.writeFilters(filterNodes, listFilters);
+    selectedMonth = trendApi.currentMonthPrefix();
+    if (subscriptionForm) {
+      subscriptionForm.reset();
+    }
+    if (incomeRuleForm) {
+      incomeRuleForm.reset();
+    }
+    if (form) {
+      form.reset();
+    }
+    if (creditCardForm) {
+      creditCardForm.reset();
+    }
+    if (cardPayForm) {
+      cardPayForm.reset();
+    }
+    if (budgetForm) {
+      budgetForm.reset();
+    }
+  }
+
+  function applyLoadedUserState() {
+    loaded = storage.loadState();
+    state = loaded.state;
+    if (!Array.isArray(state.categories) || state.categories.length === 0) {
+      state.categories = storage.CATEGORIES.slice();
+    }
+    if (!Array.isArray(state.subscriptions)) {
+      state.subscriptions = [];
+    }
+    if (!Array.isArray(state.incomeRules)) {
+      state.incomeRules = [];
+    }
+    if (!state.creditCard || typeof state.creditCard !== "object") {
+      state.creditCard = storage.defaultCreditCard();
+    }
+    if (!Array.isArray(state.cardItems)) {
+      state.cardItems = [];
+    }
+    if (!Array.isArray(state.cardPayments)) {
+      state.cardPayments = [];
+    }
+  }
+
+  function showLoggedOutUi() {
+    sessionUser = null;
+    if (authGate) {
+      authGate.hidden = false;
+    }
+    if (mainContent) {
+      mainContent.hidden = true;
+    }
+    if (memberBar) {
+      memberBar.hidden = true;
+    }
+    if (printButton) {
+      printButton.hidden = true;
+    }
+    if (authMigrateNote) {
+      if (migrationInfo && migrationInfo.user) {
+        authMigrateNote.hidden = false;
+        authMigrateNote.textContent =
+          "Eski tek kullanıcı verisi silinmedi ve " +
+          (migrationInfo.user.displayName || "Varsayılan üye") +
+          " hesabına taşındı. Bu üyeyle şifresiz giriş yapabilirsiniz.";
+      } else {
+        authMigrateNote.hidden = true;
+        authMigrateNote.textContent = "";
+      }
+    }
+    applyTheme(root.dataset.theme || "dark", false);
+    setAuthStatus("Giriş yapın veya yeni üye oluşturun.");
+  }
+
+  function showLoggedInUi() {
+    if (authGate) {
+      authGate.hidden = true;
+    }
+    if (mainContent) {
+      mainContent.hidden = false;
+    }
+    if (memberBar) {
+      memberBar.hidden = false;
+    }
+    if (printButton) {
+      printButton.hidden = false;
+    }
+    if (memberName && sessionUser) {
+      memberName.textContent = "Üye: " + (sessionUser.displayName || sessionUser.username);
+    }
+    renderMemberSwitch();
+    applyTheme(state.theme || "dark", false);
+    renderStoredSummary();
+  }
+
+  function enterSession(user) {
+    if (!user || !user.id) {
+      showLoggedOutUi();
+      return false;
+    }
+    if (sessionUser && sessionUser.id !== user.id) {
+      persistState();
+    }
+    if (!usersApi.setSession(user.id)) {
+      setAuthStatus("Oturum açılamadı.");
+      return false;
+    }
+    sessionUser = usersApi.getSessionUser();
+    applyLoadedUserState();
+    resetEphemeralUi();
+    if (loginForm) {
+      loginForm.reset();
+    }
+    if (registerForm) {
+      registerForm.reset();
+    }
+    clearAuthErrors();
+    showLoggedInUi();
+    setBanner("Durum: " + (sessionUser.displayName || sessionUser.username) + " oturumu açıldı. " + dataStatusText(), "info");
+    return true;
+  }
+
+  function handleLogin(event) {
+    event.preventDefault();
+    clearAuthErrors();
+    usersApi
+      .login({
+        username: loginUsername ? loginUsername.value : "",
+        password: loginPassword ? loginPassword.value : ""
+      })
+      .then(function (result) {
+        if (!result || !result.ok || !result.user) {
+          showAuthErrors(result && result.errors ? result.errors : {}, "login");
+          return;
+        }
+        enterSession(result.user);
+      })
+      .catch(function () {
+        setAuthStatus("Giriş sırasında hata oluştu.");
+      });
+  }
+
+  function handleRegister(event) {
+    event.preventDefault();
+    clearAuthErrors();
+    usersApi
+      .register({
+        username: registerUsername ? registerUsername.value : "",
+        password: registerPassword ? registerPassword.value : "",
+        passwordConfirm: registerPasswordConfirm ? registerPasswordConfirm.value : ""
+      })
+      .then(function (result) {
+        if (!result || !result.ok || !result.user) {
+          showAuthErrors(result && result.errors ? result.errors : {}, "register");
+          return;
+        }
+        enterSession(result.user);
+      })
+      .catch(function () {
+        setAuthStatus("Üye oluşturulurken hata oluştu.");
+      });
+  }
+
+  function handleSwitchUser() {
+    if (!memberSwitch || !sessionUser) {
+      return;
+    }
+    const nextId = memberSwitch.value;
+    if (!nextId || nextId === sessionUser.id) {
+      setBanner("Durum: Zaten bu üye açık. " + dataStatusText(), "info");
+      return;
+    }
+    persistState();
+    const result = usersApi.switchUser(nextId);
+    if (!result.ok || !result.user) {
+      setBanner("Durum: Üye değiştirilemedi.", "warn");
+      return;
+    }
+    sessionUser = result.user;
+    applyLoadedUserState();
+    resetEphemeralUi();
+    showLoggedInUi();
+    setBanner("Durum: " + (sessionUser.displayName || sessionUser.username) + " üyesine geçildi. " + dataStatusText(), "info");
+  }
+
+  function handleLogout() {
+    if (sessionUser) {
+      persistState();
+    }
+    usersApi.clearSession();
+    sessionUser = null;
+    storage.setActiveUserId(null);
+    state = storage.defaultState();
+    loaded = {
+      state: state,
+      meta: { source: "empty", droppedItems: 0, recovered: false }
+    };
+    resetEphemeralUi();
+    showLoggedOutUi();
+    if (loginUsername) {
+      focusNode(loginUsername);
+    }
+  }
+
+  if (loginForm) {
+    loginForm.addEventListener("submit", handleLogin);
+  }
+  if (registerForm) {
+    registerForm.addEventListener("submit", handleRegister);
+  }
+  if (switchUserButton) {
+    switchUserButton.addEventListener("click", handleSwitchUser);
+  }
+  if (logoutButton) {
+    logoutButton.addEventListener("click", handleLogout);
+  }
+
+  if (sessionUser) {
+    showLoggedInUi();
+  } else {
+    showLoggedOutUi();
+  }
 
   themeButton.addEventListener("click", function () {
     applyTheme(root.dataset.theme === "dark" ? "light" : "dark", true);

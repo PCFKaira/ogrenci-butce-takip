@@ -25,10 +25,14 @@ Yurt ve kampüs yaşamındaki burs, harçlık, yemek, ulaşım ve abonelik harca
 - JSON içe aktarma önizlemesi (kayıt/abonelik/kart sayısı) ve aynı gün + tutar + açıklama için çift kayıt uyarısı
 - Koyu/açık tema, klavye kısayolları, yazdırma özeti
 - 375px mobil ve 1280px+ masaüstü düzen
+- Geldi / Yaklaşıyor uyarıları: üyelik, gelir yatırma ve kart kesim/son ödeme için kalan gün; bugün gelenler ve 3 gün içinde yaklaşanlar rozet/liste olarak gösterilir
+- Üye bazlı izole veri: üye oluşturma, giriş, üye değiştirme ve çıkış; her üyenin kayıtları `data:<userId>` altında ayrı tutulur
+- Eski tek kullanıcı `localStorage` verisi silinmez; ilk açılışta varsayılan üyeye taşınır
+- JSON/CSV aktarım ve sıfırlama yalnızca aktif üyenin verisini etkiler
 
 ## 3 adımlık demo rehberi
 
-1. **Paneli açın.** `index.html` dosyasını tarayıcıda açın. Liste boşsa “Örnek veri yükle” ile yurt/kampüs kayıtlarını tek tıkla getirin. Aylık bütçe, kalan bakiye, günlük limit ve durum rozeti üstte görünür.
+1. **Paneli açın.** `index.html` dosyasını tarayıcıda açın. Üye oluşturun veya giriş yapın. Liste boşsa “Örnek veri yükle” ile yurt/kampüs kayıtlarını tek tıkla getirin. Aylık bütçe, kalan bakiye, günlük limit, Geldi/Yaklaşıyor uyarıları ve durum rozeti üstte görünür.
 2. **Kayıt ekleyin veya süzün.** Tutar girip gider/gelir kaydedin. `/` ile arama kutusuna geçin; tür, kategori veya tarih aralığıyla listeyi süzün. Yanlış silmede 8 saniye içinde **Geri al** (`u`) kullanın.
 3. **Özeti inceleyip yedek alın.** Kategori dağılımı ve harcama trendini kontrol edin. `t` ile temayı değiştirin. **JSON dışa aktar** veya **CSV dışa aktar** ile yedek alın; gerekirse JSON yedekten geri yükleyin.
 
@@ -41,7 +45,9 @@ Kısayol listesi için `?` tuşuna veya **Kısayollar** düğmesine basın.
 | `index.html` | Panel yapısı ve erişilebilir formlar |
 | `styles.css` | Koyu/açık tema, ızgara, mobil/masaüstü ve yazdırma |
 | `app.js` | Olay bağlama, durum ve ekran güncellemesi |
-| `js/storage.js` | `localStorage` okuma/yazma ve şema doğrulama |
+| `js/storage.js` | Üye bazlı `localStorage` okuma/yazma, eski veri taşıma ve şema doğrulama |
+| `js/users.js` | Üye oluşturma, giriş, oturum, üye değiştirme ve çıkış |
+| `js/alerts.js` | Geldi / Yaklaşıyor kalan gün hesabı ve panel listesi |
 | `js/list.js` | İşlem listesi (`DocumentFragment`, `textContent`) |
 | `js/categories.js` | Kategori seçimi ve etiketler |
 | `js/summary.js` | KPI, günlük limit ve eşik rozetleri |
@@ -60,11 +66,13 @@ Kısayol listesi için `?` tuşuna veya **Kısayollar** düğmesine basın.
 
 - Kullanıcı metinleri DOM’a `textContent` ile yazılır.
 - Bozuk `localStorage` veya JSON içe aktarma uygulamayı çökertmez; geçersiz kayıtlar ayıklanır.
+- Üye verileri `data:<userId>` anahtarında ayrıdır; bir üyenin kaydı diğerine yazılmaz.
 - CSV dışa aktarmada `=`, `+`, `-`, `@` ile başlayan hücreler tırnaklanır ve önüne tek tırnak eklenir.
 - Repoda API anahtarı, token veya `secrets` dosyası yoktur.
 
 ## Smoke test
 
-1. `index.html` dosyasını tarayıcıda açın.
+1. `index.html` dosyasını tarayıcıda açın; üye oluşturun veya giriş yapın.
 2. Geliştirici konsolunda hata olmadığını doğrulayın.
-3. Örnek veri yükleyin; özet, grafik, liste ve tema değişiminin çalıştığını kontrol edin.
+3. İki farklı üye ile farklı maaş/harcama/kart/abonelik girin; çıkış, giriş ve F5 sonrası her üyenin yalnızca kendi verisini gördüğünü kontrol edin.
+4. Üyelik, gelir yatırma veya kart tarihi 3 gün içindeyse Geldi / Yaklaşıyor listesini kontrol edin.

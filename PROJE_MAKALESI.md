@@ -14,6 +14,8 @@ Katmanlar:
 
 JSON yedekleme, CSV dışa aktarma ve JSON içe aktarma desteklenir. İçe aktarmadan önce kayıt/abonelik/kart özeti gösterilir. Bozuk veri uygulamayı çökertmez.
 
+Üye sistemi `js/users.js` ile yürür. Her üyenin bütçe verisi `data:<userId>` altında tutulur. Eski `ogrenci_butce_v1` kaydı silinmez; ilk açılışta varsayılan üyeye kopyalanır.
+
 ## 3. Teknolojiler ve Sürümler
 - HTML5, CSS3 (CSS Variables, Grid/Flexbox)
 - Vanilla JavaScript (ES2022+)
@@ -34,9 +36,11 @@ JSON yedekleme, CSV dışa aktarma ve JSON içe aktarma desteklenir. İçe aktar
 - **Kredi Kartı ve Ekstre:** Kart limiti, kesim ve son ödeme günü kaydedilir; nakit yetmediğinde harcama kredi kartına yazılır. Kullanılan limit, kalan limit, %80/%100 doluluk rozeti ve güncel ekstre borcu nakit bakiyeden ayrı izlenir. Ekstre dönemindeki harcamalar düzenlenip Undo ile silinebilir; kısmi veya tam ödeme kart borcunu düşürür ve istenirse ana bütçeye gider yazılır.
 - **Kart taksiti:** Kart harcamasına 1, 3, 6, 9 veya 12 taksit seçilir; sonraki dönemlerin ekstre özetinde beklenen taksit tutarı görünür. Eski kayıtlarda taksit yoksa tek çekim kabul edilir.
 - **İçe aktarma önizlemesi:** JSON seçilince kayıt, abonelik ve kart sayıları onaydan önce gösterilir. Aynı gün, aynı tutar ve aynı açıklama girilirse tek satırlık çift kayıt uyarısı çıkar.
+- **Geldi / Yaklaşıyor:** Aylık üyelik, KYK/burs yatırma günü ve kart kesim/son ödeme için kalan gün hesaplanır; bugün gelenler ve 3 gün içinde yaklaşanlar panelde rozet ve liste olarak görünür.
+- **Üye izolasyonu:** Üye oluşturma, giriş, değiştirme ve çıkış vardır. Gelir/gider, bütçe, kategoriler, abonelikler, gelir kuralları, kart kayıtları ve tema aktif üyeye aittir. Yedekleme ve sıfırlama yalnızca o üyeyi etkiler.
 
 ## 6. 3 Adımlık Demo
-1. `index.html` dosyasını tarayıcıda açın; boş listede **Örnek veri yükle** ile yurt/kampüs kayıtlarını getirin.
+1. `index.html` dosyasını tarayıcıda açın; üye oluşturun veya giriş yapın. Boş listede **Örnek veri yükle** ile yurt/kampüs kayıtlarını getirin.
 2. Gelir veya gider ekleyin; arama ve filtrelerle listeyi süzün; silinen kaydı **Geri al** ile kurtarın.
 3. Kategori dağılımı, harcama trendi ve bütçe rozetini inceleyin; JSON veya CSV yedek alın.
 
