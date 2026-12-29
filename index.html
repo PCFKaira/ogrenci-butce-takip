@@ -172,7 +172,7 @@
 
     <section class="card subscription-card" aria-labelledby="subscription-title">
       <h2 id="subscription-title">Aylık üyelikler</h2>
-      <p class="muted">Abonelikleri ekleyin, aktif veya pasif yapın. Seçili ayda vadesi gelenler tek seferlik gider olarak işlenir.</p>
+      <p class="muted">Abonelikleri ekleyin, aktif veya pasif yapın. Seçili ayda vadesi gelenler ödeme yöntemine göre nakit gider veya kredi kartı ekstresine işlenir.</p>
       <div class="upcoming-panel">
         <h3 id="upcoming-title">Yaklaşan üyelikler</h3>
         <p id="upcoming-caption" class="muted">Seçili ay için yaklaşan veya işlenmemiş üyelikler.</p>
@@ -216,6 +216,20 @@
             <p id="err-subscription-day" class="field-error" hidden></p>
           </div>
         </div>
+        <fieldset class="type-fieldset" id="subscription-pay-method-fieldset">
+          <legend>Ödeme yöntemi</legend>
+          <div class="type-options">
+            <label class="choice">
+              <input id="subscription-pay-cash" type="radio" name="paymentMethod" value="cash" checked />
+              Nakit/Banka
+            </label>
+            <label class="choice">
+              <input id="subscription-pay-card" type="radio" name="paymentMethod" value="card" />
+              Kredi Kartı
+            </label>
+          </div>
+          <p class="muted pay-method-hint">Kredi kartı seçilirse vadesi gelen tutar nakit bakiyeden düşmez; seçili dönemin ekstresine ve kullanılan limite eklenir.</p>
+        </fieldset>
         <label class="choice">
           <input id="subscription-active" name="active" type="checkbox" checked />
           Aktif üyelik

@@ -228,7 +228,8 @@
         amount: slice.amount,
         fullAmount: list[i].amount,
         installments: slice.count,
-        installmentIndex: slice.index
+        installmentIndex: slice.index,
+        source: list[i].source === "subscription" ? "subscription" : ""
       };
       items.push(view);
       spend += slice.amount;
@@ -564,6 +565,14 @@
 
       tags.appendChild(kindTag);
       tags.appendChild(categoryTag);
+
+      if (item.source === "subscription") {
+        const subscriptionTag = document.createElement("span");
+        subscriptionTag.className = "tx-tag";
+        subscriptionTag.dataset.kind = "card";
+        subscriptionTag.textContent = "Üyelik";
+        tags.appendChild(subscriptionTag);
+      }
 
       const installmentCountValue = installmentCount(item);
       if (installmentCountValue > 1) {

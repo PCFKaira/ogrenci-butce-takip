@@ -690,7 +690,8 @@
       state.subscriptions,
       state.items,
       selectedMonth,
-      monthLabel
+      monthLabel,
+      state.cardItems
     );
     subscriptionApi.renderList(
       subscriptionList,
@@ -1835,6 +1836,27 @@
         return;
       }
 
+      if (isCardEdit) {
+        const originalCardIndex = findCardItemIndex(editingCardId);
+        const originalCard = originalCardIndex === -1 ? null : state.cardItems[originalCardIndex];
+        if (originalCard && originalCard.source === "subscription") {
+          cardResult.item.source = "subscription";
+          if (originalCard.ruleId) {
+            cardResult.item.ruleId = originalCard.ruleId;
+          }
+        }
+      }
+      if (isCashEdit) {
+        const originalCashIndex = findItemIndex(editingId);
+        const originalCash = originalCashIndex === -1 ? null : state.items[originalCashIndex];
+        if (originalCash && originalCash.source === "subscription") {
+          cardResult.item.source = "subscription";
+          if (originalCash.ruleId) {
+            cardResult.item.ruleId = originalCash.ruleId;
+          }
+        }
+      }
+
       let nextCardItems;
       if (isCardEdit) {
         nextCardItems = state.cardItems.map(function (item) {
@@ -1941,6 +1963,16 @@
         result.item.source = "card-payment";
         if (original.paymentId) {
           result.item.paymentId = original.paymentId;
+        }
+      }
+    }
+    if (isCardEdit) {
+      const originalCardIndex = findCardItemIndex(editingCardId);
+      const originalCard = originalCardIndex === -1 ? null : state.cardItems[originalCardIndex];
+      if (originalCard && originalCard.source === "subscription") {
+        result.item.source = "subscription";
+        if (originalCard.ruleId) {
+          result.item.ruleId = originalCard.ruleId;
         }
       }
     }
@@ -2402,6 +2434,7 @@
     if (subscriptionCategory) {
       subscriptionCategory.value = "Abonelik";
     }
+    setSubscriptionPaymentMethod("cash");
     clearRuleErrors(subscriptionErrors, subscriptionInputs);
   }
 
@@ -2460,6 +2493,7 @@
     if (subscriptionActive) {
       subscriptionActive.checked = subscription.active !== false;
     }
+    setSubscriptionPaymentMethod(subscription.paymentMethod);
     clearRuleErrors(subscriptionErrors, subscriptionInputs);
     setNodeStatus(subscriptionStatus, "Üyelik düzenleniyor. Değişiklikleri kaydedin veya vazgeçin.");
     if (subscriptionName) {
@@ -2520,7 +2554,8 @@
         amount: subscriptionAmount ? subscriptionAmount.value : "",
         category: subscriptionCategory ? subscriptionCategory.value : "",
         payDay: subscriptionDay ? subscriptionDay.value : "",
-        active: subscriptionActive ? subscriptionActive.checked : true
+        active: subscriptionActive ? subscriptionActive.checked : true,
+        paymentMethod: selectedSubscriptionPaymentMethod()
       },
       isEdit ? editingSubscriptionId : null,
       state.categories
@@ -2755,12 +2790,32 @@
     }
   }
 
+  function selectedSubscriptionPaymentMethod() {
+    if (!subscriptionForm) {
+      return "cash";
+    }
+    const checked = subscriptionForm.querySelector('input[name="paymentMethod"]:checked');
+    return checked && checked.value === "card" ? "card" : "cash";
+  }
+
+  function setSubscriptionPaymentMethod(value) {
+    if (!subscriptionForm) {
+      return;
+    }
+    const method = value === "card" ? "card" : "cash";
+    const radio = subscriptionForm.querySelector('input[name="paymentMethod"][value="' + method + '"]');
+    if (radio) {
+      radio.checked = true;
+    }
+  }
+
   function handlePostSubscriptions() {
     const collected = subscriptionApi.collectDue(
       state.subscriptions,
       state.items,
       selectedMonth,
-      storage.todayStamp()
+      storage.todayStamp(),
+      state.cardItems
     );
     if (collected.due.length === 0) {
       let message = "Seçili ay için işlenecek vadesi gelmiş üyelik yok.";
@@ -2774,41 +2829,71 @@
       return;
     }
 
-    if (state.items.length + collected.due.length > storage.MAX_ITEMS) {
+    let cashDue = 0;
+    let cardDue = 0;
+    for (let i = 0; i < collected.due.length; i += 1) {
+      if (subscriptionApi.paymentMethodOf(collected.due[i].subscription) === "card") {
+        cardDue += 1;
+      } else {
+        cashDue += 1;
+      }
+    }
+
+    if (state.items.length + cashDue > storage.MAX_ITEMS) {
       setNodeStatus(subscriptionPostStatus, "Kayıt sınırına ulaşıldığı için üyelikler işlenemedi.");
       setBanner("Durum: Kayıt sınırına ulaşıldı.", "warn");
       return;
     }
+    if (state.cardItems.length + cardDue > storage.MAX_CARD_ITEMS) {
+      setNodeStatus(subscriptionPostStatus, "Kart harcama sınırına ulaşıldığı için üyelikler işlenemedi.");
+      setBanner("Durum: Kart harcama sınırına ulaşıldı.", "warn");
+      return;
+    }
 
     const nextItems = state.items.slice();
-    let added = 0;
+    const nextCardItems = state.cardItems.slice();
+    let addedCash = 0;
+    let addedCard = 0;
     for (let i = 0; i < collected.due.length; i += 1) {
-      const item = subscriptionApi.buildExpenseItem(collected.due[i], state.categories);
+      const entry = collected.due[i];
+      const asCard = subscriptionApi.paymentMethodOf(entry.subscription) === "card";
+      const item = asCard
+        ? subscriptionApi.buildCardItem(entry, state.categories)
+        : subscriptionApi.buildExpenseItem(entry, state.categories);
       if (!item) {
         continue;
       }
-      if (subscriptionApi.findPostedItem(nextItems, item.ruleId, selectedMonth)) {
+      if (subscriptionApi.findPostedItem(nextItems, item.ruleId, selectedMonth, nextCardItems)) {
         continue;
       }
-      nextItems.push(item);
-      added += 1;
+      if (asCard) {
+        nextCardItems.push(item);
+        addedCard += 1;
+      } else {
+        nextItems.push(item);
+        addedCash += 1;
+      }
     }
 
+    const added = addedCash + addedCard;
     if (added === 0) {
-      setNodeStatus(subscriptionPostStatus, "Üyelik giderleri oluşturulamadı.");
+      setNodeStatus(subscriptionPostStatus, "Üyelik kayıtları oluşturulamadı.");
       setBanner("Durum: Üyelikler işlenemedi.", "warn");
       return;
     }
 
-    const normalized = storage.normalizeState(snapshotState({ items: nextItems }));
-    if (normalized.state.items.length !== state.items.length + added) {
-      setNodeStatus(subscriptionPostStatus, "Üyelik giderleri şema doğrulamasından geçmedi.");
+    const normalized = storage.normalizeState(snapshotState({ items: nextItems, cardItems: nextCardItems }));
+    if (
+      normalized.state.items.length !== state.items.length + addedCash ||
+      normalized.state.cardItems.length !== state.cardItems.length + addedCard
+    ) {
+      setNodeStatus(subscriptionPostStatus, "Üyelik kayıtları şema doğrulamasından geçmedi.");
       setBanner("Durum: Üyelikler işlenemedi.", "warn");
       return;
     }
 
     if (!persistSnapshot(normalized.state)) {
-      setNodeStatus(subscriptionPostStatus, "Üyelik giderleri kaydedilemedi.");
+      setNodeStatus(subscriptionPostStatus, "Üyelik kayıtları kaydedilemedi.");
       setBanner("Durum: Üyelikler işlenemedi.", "warn");
       return;
     }
@@ -2817,8 +2902,16 @@
     const extra = collected.skippedPosted.length
       ? " " + collected.skippedPosted.length + " üyelik bu ay zaten kayıtlıydı."
       : "";
-    setNodeStatus(subscriptionPostStatus, added + " üyelik gider olarak işlendi." + extra);
-    setBanner("Durum: " + added + " üyelik gider olarak işlendi." + extra + " " + dataStatusText(), "info");
+    let postedMessage = added + " üyelik işlendi.";
+    if (addedCash > 0 && addedCard > 0) {
+      postedMessage = addedCash + " üyelik nakit gider, " + addedCard + " üyelik kredi kartı ekstresine işlendi.";
+    } else if (addedCard > 0) {
+      postedMessage = addedCard + " üyelik kredi kartı ekstresine işlendi. Nakit bakiye değişmedi.";
+    } else {
+      postedMessage = addedCash + " üyelik gider olarak işlendi.";
+    }
+    setNodeStatus(subscriptionPostStatus, postedMessage + extra);
+    setBanner("Durum: " + postedMessage + extra + " " + dataStatusText(), "info");
   }
 
   function handleCreditCardSubmit(event) {

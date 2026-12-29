@@ -25,8 +25,25 @@
     return storage.stampForMonthDay(monthPrefix, subscription.payDay, false);
   }
 
-  function findPostedItem(items, ruleId, monthPrefix) {
-    const list = Array.isArray(items) ? items : [];
+  function paymentMethodOf(subscription) {
+    if (storage && typeof storage.parsePaymentMethod === "function") {
+      return storage.parsePaymentMethod(subscription && subscription.paymentMethod);
+    }
+    return subscription && subscription.paymentMethod === "card" ? "card" : "cash";
+  }
+
+  function paymentMethodLabel(subscription) {
+    return paymentMethodOf(subscription) === "card" ? "Kredi Kartı" : "Nakit/Banka";
+  }
+
+  function postedPool(items, cardItems) {
+    const cash = Array.isArray(items) ? items : [];
+    const card = Array.isArray(cardItems) ? cardItems : [];
+    return cash.concat(card);
+  }
+
+  function findPostedItem(items, ruleId, monthPrefix, cardItems) {
+    const list = postedPool(items, cardItems);
     const postedId =
       storage && typeof storage.postedSubscriptionId === "function"
         ? storage.postedSubscriptionId(ruleId, monthPrefix)
@@ -55,9 +72,9 @@
     return typeof dueDate === "string" && typeof today === "string" && dueDate !== "" && dueDate <= today;
   }
 
-  function describeUpcoming(subscription, items, monthPrefix, today) {
+  function describeUpcoming(subscription, items, monthPrefix, today, cardItems) {
     const dueDate = dueDateFor(subscription, monthPrefix);
-    const posted = findPostedItem(items, subscription.id, monthPrefix);
+    const posted = findPostedItem(items, subscription.id, monthPrefix, cardItems);
     let status = "yaklasan";
     let statusLabel = "Yaklaşıyor";
     if (!subscription.active) {
@@ -79,7 +96,7 @@
     };
   }
 
-  function listUpcoming(subscriptions, items, monthPrefix, today) {
+  function listUpcoming(subscriptions, items, monthPrefix, today, cardItems) {
     const list = Array.isArray(subscriptions) ? subscriptions : [];
     const stamp = typeof today === "string" && today ? today : todayStamp();
     const rows = [];
@@ -88,7 +105,7 @@
       if (!subscription || subscription.active === false) {
         continue;
       }
-      const info = describeUpcoming(subscription, items, monthPrefix, stamp);
+      const info = describeUpcoming(subscription, items, monthPrefix, stamp, cardItems);
       if (info.status === "islendi") {
         continue;
       }
@@ -103,7 +120,7 @@
     return rows;
   }
 
-  function collectDue(subscriptions, items, monthPrefix, today) {
+  function collectDue(subscriptions, items, monthPrefix, today, cardItems) {
     const list = Array.isArray(subscriptions) ? subscriptions : [];
     const stamp = typeof today === "string" && today ? today : todayStamp();
     const due = [];
@@ -120,7 +137,7 @@
         continue;
       }
       const dueDate = dueDateFor(subscription, monthPrefix);
-      if (findPostedItem(items, subscription.id, monthPrefix)) {
+      if (findPostedItem(items, subscription.id, monthPrefix, cardItems)) {
         skippedPosted.push(subscription);
         continue;
       }
@@ -165,6 +182,40 @@
     return result.item;
   }
 
+  function buildCardItem(entry, categories) {
+    if (!storage || typeof storage.validateCardItemInput !== "function" || !entry || !entry.subscription) {
+      return null;
+    }
+    const subscription = entry.subscription;
+    const result = storage.validateCardItemInput(
+      {
+        amount: subscription.amount,
+        category: subscription.category,
+        note: subscription.name,
+        date: entry.dueDate,
+        installments: 1
+      },
+      storage.postedSubscriptionId(subscription.id, entry.dueDate.slice(0, 7)),
+      categories
+    );
+    if (!result.ok || !result.item) {
+      return null;
+    }
+    result.item.source = "subscription";
+    result.item.ruleId = subscription.id;
+    return result.item;
+  }
+
+  function buildPostedItem(entry, categories) {
+    if (!entry || !entry.subscription) {
+      return null;
+    }
+    if (paymentMethodOf(entry.subscription) === "card") {
+      return buildCardItem(entry, categories);
+    }
+    return buildExpenseItem(entry, categories);
+  }
+
   function fillDaySelect(select, includeLast) {
     if (!select) {
       return;
@@ -202,9 +253,9 @@
     return button;
   }
 
-  function renderUpcoming(nodes, subscriptions, items, monthPrefix, monthLabel) {
+  function renderUpcoming(nodes, subscriptions, items, monthPrefix, monthLabel, cardItems) {
     const targets = nodes && typeof nodes === "object" ? nodes : {};
-    const rows = listUpcoming(subscriptions, items, monthPrefix, todayStamp());
+    const rows = listUpcoming(subscriptions, items, monthPrefix, todayStamp(), cardItems);
     const hasRules = Array.isArray(subscriptions) && subscriptions.length > 0;
 
     if (targets.caption) {
@@ -248,7 +299,9 @@
         " · " +
         info.subscription.category +
         " · " +
-        formatMoney(info.subscription.amount);
+        formatMoney(info.subscription.amount) +
+        " · " +
+        paymentMethodLabel(info.subscription);
 
       const badge = document.createElement("span");
       badge.className = "status-badge";
@@ -302,7 +355,9 @@
         ". günü · " +
         subscription.category +
         " · " +
-        formatMoney(subscription.amount);
+        formatMoney(subscription.amount) +
+        " · " +
+        paymentMethodLabel(subscription);
 
       const badge = document.createElement("span");
       badge.className = "status-badge";
@@ -348,10 +403,14 @@
 
   global.BudgetSubscriptions = {
     dueDateFor: dueDateFor,
+    paymentMethodOf: paymentMethodOf,
+    paymentMethodLabel: paymentMethodLabel,
     findPostedItem: findPostedItem,
     listUpcoming: listUpcoming,
     collectDue: collectDue,
     buildExpenseItem: buildExpenseItem,
+    buildCardItem: buildCardItem,
+    buildPostedItem: buildPostedItem,
     fillDaySelect: fillDaySelect,
     renderUpcoming: renderUpcoming,
     renderList: renderList

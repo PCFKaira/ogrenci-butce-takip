@@ -510,14 +510,7 @@
       item.date = raw.date;
     }
 
-    if (raw.source === "subscription") {
-      item.source = "subscription";
-      const ruleId = asSafeString(typeof raw.ruleId === "string" || typeof raw.ruleId === "number" ? String(raw.ruleId) : "", MAX_ID);
-      if (ruleId) {
-        item.ruleId = ruleId;
-      }
-    }
-
+    applySubscriptionSource(item, raw);
     if (raw.source === "card-payment") {
       item.source = "card-payment";
       const paymentId = asSafeString(
@@ -530,6 +523,25 @@
     }
 
     return item;
+  }
+
+  function applySubscriptionSource(item, raw) {
+    if (!item || !isPlainObject(raw) || raw.source !== "subscription") {
+      return item;
+    }
+    item.source = "subscription";
+    const ruleId = asSafeString(
+      typeof raw.ruleId === "string" || typeof raw.ruleId === "number" ? String(raw.ruleId) : "",
+      MAX_ID
+    );
+    if (ruleId) {
+      item.ruleId = ruleId;
+    }
+    return item;
+  }
+
+  function parsePaymentMethod(raw) {
+    return raw === "card" ? "card" : "cash";
   }
 
   function parseCardName(raw) {
@@ -654,6 +666,7 @@
     if (installments !== null) {
       item.installments = installments;
     }
+    applySubscriptionSource(item, raw);
     return item;
   }
 
@@ -864,7 +877,8 @@
       amount: Math.round(amount * 100) / 100,
       category: category,
       payDay: dayInfo.day,
-      active: raw.active !== false
+      active: raw.active !== false,
+      paymentMethod: parsePaymentMethod(raw.paymentMethod)
     };
   }
 
@@ -1000,7 +1014,8 @@
         amount: base.amount,
         category: base.category,
         payDay: base.dayInfo.day,
-        active: raw.active !== false && raw.active !== "false" && raw.active !== 0
+        active: raw.active !== false && raw.active !== "false" && raw.active !== 0,
+        paymentMethod: parsePaymentMethod(raw.paymentMethod)
       },
       errors: {}
     };
@@ -1261,6 +1276,7 @@
     validateCardItemInput: validateCardItemInput,
     validateCardPaymentInput: validateCardPaymentInput,
     parseBudgetInput: parseBudgetInput,
+    parsePaymentMethod: parsePaymentMethod,
     isDefaultCategory: isDefaultCategory,
     todayStamp: todayStamp,
     daysInMonthPrefix: daysInMonthPrefix,

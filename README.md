@@ -13,7 +13,7 @@ Yurt ve kampüs yaşamındaki burs, harçlık, yemek, ulaşım ve abonelik harca
 - Varsayılan ve özel kategori etiketleri
 - Aylık bütçe, kalan bakiye ve günlük güvenli limit
 - Bugün önerilen harcama: seçili ayın kalan günü ve gelir/bütçe durumuna göre; nakit 0 veya altındaysa kredi kartı/ekstre yönlendirmesi
-- Aylık üyelikler: ekleme, düzenleme, silme, aktif/pasif; vadesi gelenleri tek seferlik gider olarak işleme
+- Aylık üyelikler: ekleme, düzenleme, silme, aktif/pasif; ödeme yöntemi Nakit/Banka veya Kredi Kartı; vadesi gelen nakit üyelikler gider, kart üyelikleri ekstre ve kullanılan limite işlenir
 - Yatırma gününe göre gelir planı: beklenen/gerçekleşen gelir ve seçili aya göre kalan bakiye
 - Kredi Kartı ve Ekstre: kart adı, limit, kesim/son ödeme günü; kullanılan/kalan limit, %80/%100 doluluk rozeti; nakit bakiyeden ayrı kart harcaması; dönem ekstresi, Undo ile silme; kısmi/tam borç ödeme
 - Kart taksiti: 1, 3, 6, 9 veya 12 taksit; sonraki dönem ekstre özetinde beklenen taksit tutarı
