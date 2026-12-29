@@ -1,0 +1,7 @@
+---
+description: Front-End tasarım kalitesi kuralları
+alwaysApply: true
+---
+- Koyu ve açık tema değişkenlerini (CSS variables) tutarlı uygula.
+- Tipografi hiyerarşisi, yeterli kontrast ve klavye odak halkası (`focus-visible`) sağla.
+- Mobil (375px) ve masaüstü (1280px+) görünümlerde taşma olmadan çalış.

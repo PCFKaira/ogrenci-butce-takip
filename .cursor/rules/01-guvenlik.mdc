@@ -1,0 +1,8 @@
+---
+description: Güvenlik kuralları - XSS, JSON doğrulama, CSV enjeksiyonu ve sır yok
+alwaysApply: true
+---
+- Tüm kullanıcı girdilerini DOM'a `textContent` ile yaz; `innerHTML` içinde işlenmemiş veri kullanma.
+- `localStorage` ve JSON içe aktarmada tip/şema doğrulaması yap; bozuk veride uygulamayı çökertme.
+- CSV dış aktarmada `=`, `+`, `-`, `@` ile başlayan hücreleri tırnaklayıp önüne tek tırnak ekle.
+- Repoda API anahtarı, token veya `secrets` dosyası bulundurma.

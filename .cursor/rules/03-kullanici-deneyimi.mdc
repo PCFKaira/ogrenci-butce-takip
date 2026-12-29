@@ -1,0 +1,7 @@
+---
+description: Kullanıcı deneyimi (UX) kuralları
+alwaysApply: true
+---
+- Boş veri durumunda açık bilgilendirme ve tek tıkla örnek veri yükleme sun.
+- Silme işleminde kısa geri alma (Undo) imkânı sağla.
+- Bütçe eşiklerinde (%80 uyarı, %100 aşım) net durum rozeti göster.

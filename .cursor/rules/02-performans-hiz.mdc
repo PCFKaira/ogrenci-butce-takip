@@ -1,0 +1,7 @@
+---
+description: Performans ve hız kuralları
+alwaysApply: true
+---
+- Liste güncellemelerinde `DocumentFragment` kullan; gereksiz tam sayfa yeniden renderından kaçın.
+- Arama ve filtrelemeyi bellek içi hafif filtrelerle yap.
+- Grafik çiziminde dış kütüphane yerine saf SVG/Canvas kullan.
