@@ -24,6 +24,7 @@
   const kpiExpenseCard = document.getElementById("kpi-expense-card");
   const kpiBalanceCard = document.getElementById("kpi-balance-card");
   const kpiDailyCard = document.getElementById("kpi-daily-card");
+  const kpiCardHint = document.getElementById("kpi-card-hint");
   const budgetThreshold = document.getElementById("budget-threshold");
   const budgetBadge = document.getElementById("budget-badge");
   const budgetUsage = document.getElementById("budget-usage");
@@ -39,6 +40,9 @@
   const categoryInput = document.getElementById("tx-category");
   const noteInput = document.getElementById("tx-note");
   const dateInput = document.getElementById("tx-date");
+  const installmentField = document.getElementById("installment-field");
+  const installmentInput = document.getElementById("tx-installments");
+  const duplicateWarning = document.getElementById("duplicate-warning");
   const formStatus = document.getElementById("form-status");
   const saveButton = document.getElementById("btn-save");
   const cancelEditButton = document.getElementById("btn-cancel-edit");
@@ -92,6 +96,10 @@
   const exportCsvButton = document.getElementById("btn-export-csv");
   const importJsonInput = document.getElementById("import-json");
   const importError = document.getElementById("err-import");
+  const importPreview = document.getElementById("import-preview");
+  const importPreviewText = document.getElementById("import-preview-text");
+  const importConfirmButton = document.getElementById("btn-import-confirm");
+  const importCancelButton = document.getElementById("btn-import-cancel");
   const resetDataButton = document.getElementById("btn-reset-data");
   const planMonthSelect = document.getElementById("plan-month-select");
   const planMonthPrevButton = document.getElementById("btn-plan-month-prev");
@@ -219,6 +227,7 @@
   let pendingUndo = null;
   let undoTimer = 0;
   let selectedMonth = trendApi.currentMonthPrefix();
+  let pendingImport = null;
   let listFilters = filterApi.defaultFilters();
   let helpOpen = false;
   let lastFocusedBeforeHelp = null;
@@ -238,13 +247,15 @@
     category: document.getElementById("err-category"),
     note: document.getElementById("err-note"),
     date: document.getElementById("err-date"),
-    paymentMethod: document.getElementById("err-payment-method")
+    paymentMethod: document.getElementById("err-payment-method"),
+    installments: document.getElementById("err-installments")
   };
   const fieldInputs = {
     amount: amountInput,
     category: categoryInput,
     note: noteInput,
-    date: dateInput
+    date: dateInput,
+    installments: installmentInput
   };
   const cardFormErrors = {
     name: document.getElementById("err-card-name"),
@@ -547,8 +558,8 @@
     budgetInput.value = formatBudgetInput(state.budget);
   }
 
-  function renderStoredSummary() {
-    const summary = summaryApi.summarizeMonth(state.items, state.budget);
+  function renderBudgetKpis() {
+    const summary = summaryApi.summarizeMonth(state.items, state.budget, new Date(), selectedMonth);
     summaryApi.renderKpis(
       {
         budget: kpiBudget,
@@ -557,6 +568,7 @@
         daily: kpiDaily,
         month: kpiMonth,
         detail: kpiDetail,
+        cardHint: kpiCardHint,
         expenseCard: kpiExpenseCard,
         balanceCard: kpiBalanceCard,
         dailyCard: kpiDailyCard
@@ -576,11 +588,14 @@
       summary
     );
     syncBudgetInput();
+  }
 
+  function renderStoredSummary() {
     renderCategories();
     renderTransactionList();
     renderCategoryChart();
     renderSpendingTrend();
+    renderBudgetKpis();
     renderPlanPanels();
     renderCreditCardPanel();
   }
@@ -762,6 +777,7 @@
     const normalized = trendApi.normalizeMonthPrefix(nextMonth);
     selectedMonth = normalized;
     renderSpendingTrend();
+    renderBudgetKpis();
     renderPlanPanels();
     setNodeStatus(subscriptionPostStatus, "");
     if (announce) {
@@ -937,6 +953,24 @@
     }
   }
 
+  function selectedInstallments() {
+    if (!installmentInput) {
+      return 1;
+    }
+    const parsed = storage.parseInstallments
+      ? storage.parseInstallments(installmentInput.value)
+      : Number(installmentInput.value);
+    return parsed === 3 || parsed === 6 || parsed === 9 || parsed === 12 ? parsed : 1;
+  }
+
+  function setInstallmentValue(value) {
+    if (!installmentInput) {
+      return;
+    }
+    const parsed = storage.parseInstallments ? storage.parseInstallments(value) : 1;
+    installmentInput.value = String(parsed === 3 || parsed === 6 || parsed === 9 || parsed === 12 ? parsed : 1);
+  }
+
   function syncPayMethodVisibility() {
     const isExpense = selectedType() !== "income";
     if (payMethodFieldset) {
@@ -945,6 +979,89 @@
     if (!isExpense) {
       setPaymentMethod("cash");
     }
+    const showInstallments = isExpense && selectedPaymentMethod() === "card";
+    if (installmentField) {
+      installmentField.hidden = !showInstallments;
+    }
+    if (!showInstallments) {
+      setInstallmentValue(1);
+    }
+    updateDuplicateWarning();
+  }
+
+  function normalizeDupNote(value, fallback) {
+    if (typeof value !== "string") {
+      return fallback;
+    }
+    const text = value.replace(/\s+/g, " ").trim();
+    return text ? text.toLocaleLowerCase("tr-TR") : fallback.toLocaleLowerCase("tr-TR");
+  }
+
+  function parseDupAmount(raw) {
+    if (typeof raw !== "string") {
+      return null;
+    }
+    const text = raw.trim().replace(/\s+/g, "").replace(",", ".");
+    if (!/^\d+(\.\d{1,2})?$/.test(text)) {
+      return null;
+    }
+    const amount = Number(text);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return null;
+    }
+    return Math.round(amount * 100) / 100;
+  }
+
+  function recordMatchesDuplicate(entry, date, amount, note) {
+    if (!entry) {
+      return false;
+    }
+    const entryDate = typeof entry.date === "string" && entry.date ? entry.date : storage.todayStamp();
+    const entryAmount = Number(entry.amount);
+    const entryNote = normalizeDupNote(entry.note, "Kayıt");
+    return entryDate === date && Math.round(entryAmount * 100) === Math.round(amount * 100) && entryNote === note;
+  }
+
+  function findDuplicateRecord(date, amount, note, ignoreId) {
+    const lists = [state.items, state.cardItems];
+    for (let l = 0; l < lists.length; l += 1) {
+      const list = Array.isArray(lists[l]) ? lists[l] : [];
+      for (let i = 0; i < list.length; i += 1) {
+        const entry = list[i];
+        if (ignoreId && entry && entry.id === ignoreId) {
+          continue;
+        }
+        if (recordMatchesDuplicate(entry, date, amount, note)) {
+          return entry;
+        }
+      }
+    }
+    return null;
+  }
+
+  function updateDuplicateWarning() {
+    if (!duplicateWarning) {
+      return;
+    }
+    const amount = parseDupAmount(amountInput ? amountInput.value : "");
+    const date = dateInput && dateInput.value ? dateInput.value : storage.todayStamp();
+    const isCard = selectedType() === "expense" && selectedPaymentMethod() === "card";
+    const fallbackNote = isCard ? "Kart harcaması" : "Kayıt";
+    const note = normalizeDupNote(noteInput ? noteInput.value : "", fallbackNote);
+    const ignoreId = editingCardId || editingId;
+    if (amount === null || !date) {
+      duplicateWarning.hidden = true;
+      duplicateWarning.textContent = "";
+      return;
+    }
+    const match = findDuplicateRecord(date, amount, note, ignoreId);
+    if (!match) {
+      duplicateWarning.hidden = true;
+      duplicateWarning.textContent = "";
+      return;
+    }
+    duplicateWarning.hidden = false;
+    duplicateWarning.textContent = "Uyarı: Aynı gün, aynı tutar ve aynı açıklama ile kayıt zaten var.";
   }
 
   function findCardItemIndex(id) {
@@ -1000,7 +1117,10 @@
     if (dateInput) {
       dateInput.value = item.date || storage.todayStamp();
     }
+    setInstallmentValue(cardEdit ? item.installments : 1);
+    syncPayMethodVisibility();
     clearFieldErrors();
+    updateDuplicateWarning();
     setFormStatus(cardEdit ? "Kart harcaması düzenleniyor. Değişiklikleri kaydedin veya vazgeçin." : "Kayıt düzenleniyor. Değişiklikleri kaydedin veya vazgeçin.");
     if (amountInput) {
       amountInput.focus();
@@ -1148,6 +1268,26 @@
     }
   }
 
+  function hideImportPreview() {
+    pendingImport = null;
+    if (importPreview) {
+      importPreview.hidden = true;
+    }
+    if (importPreviewText) {
+      importPreviewText.textContent = "";
+    }
+  }
+
+  function showImportPreview(parsed) {
+    pendingImport = parsed;
+    if (importPreviewText) {
+      importPreviewText.textContent = transferApi.describeImportPreview(parsed);
+    }
+    if (importPreview) {
+      importPreview.hidden = false;
+    }
+  }
+
   function cloneSnapshot(source) {
     const base = source && typeof source === "object" ? source : snapshotState();
     return {
@@ -1243,6 +1383,7 @@
 
   function handleJsonImport() {
     clearImportError();
+    hideImportPreview();
     const file = importJsonInput && importJsonInput.files ? importJsonInput.files[0] : null;
     if (!file) {
       return;
@@ -1271,27 +1412,45 @@
         return;
       }
 
-      const confirmed = window.confirm(
-        "Mevcut kayıtlar seçilen JSON yedekle değiştirilsin mi? Bu işlem geri alınabilir."
-      );
-      if (!confirmed) {
-        setTransferStatus("JSON içe aktarma iptal edildi.");
-        setBanner("Durum: JSON içe aktarma iptal edildi. " + dataStatusText(), "info");
-        return;
+      showImportPreview(parsed);
+      const preview = transferApi.describeImportPreview(parsed);
+      setTransferStatus(preview);
+      setBanner("Durum: JSON önizlemesi hazır. Onaylamadan veri değişmez.", parsed.recovered ? "warn" : "info");
+      if (importConfirmButton) {
+        focusNode(importConfirmButton);
       }
-
-      const previous = cloneSnapshot(state);
-      if (!applyImportedOrResetState(parsed.state)) {
-        setTransferStatus("JSON yedek kaydedilemedi.");
-        setBanner("Durum: JSON içe aktarılamadı.", "warn");
-        return;
-      }
-
-      const message = transferApi.describeImport(parsed);
-      showStateUndo(previous, "JSON içe aktarma uygulandı. Kısa süre içinde geri alabilirsiniz.");
-      setTransferStatus(message);
-      setBanner("Durum: " + message + " Geri almak için Geri al düğmesini kullanın.", parsed.recovered ? "warn" : "info");
     });
+  }
+
+  function confirmJsonImport() {
+    clearImportError();
+    if (!pendingImport || !pendingImport.ok || !pendingImport.state) {
+      setTransferStatus("Önce bir JSON yedek seçin.");
+      setBanner("Durum: İçe aktarılacak JSON önizlemesi yok.", "warn");
+      return;
+    }
+
+    const parsed = pendingImport;
+    const previous = cloneSnapshot(state);
+    if (!applyImportedOrResetState(parsed.state)) {
+      setTransferStatus("JSON yedek kaydedilemedi.");
+      setBanner("Durum: JSON içe aktarılamadı.", "warn");
+      return;
+    }
+
+    hideImportPreview();
+    const message = transferApi.describeImport(parsed);
+    showStateUndo(previous, "JSON içe aktarma uygulandı. Kısa süre içinde geri alabilirsiniz.");
+    setTransferStatus(message);
+    setBanner("Durum: " + message + " Geri almak için Geri al düğmesini kullanın.", parsed.recovered ? "warn" : "info");
+  }
+
+  function cancelJsonImport() {
+    hideImportPreview();
+    clearImportError();
+    resetImportInput();
+    setTransferStatus("JSON içe aktarma iptal edildi.");
+    setBanner("Durum: JSON içe aktarma iptal edildi. " + dataStatusText(), "info");
   }
 
   function resetAllData() {
@@ -1311,6 +1470,7 @@
       return;
     }
 
+    hideImportPreview();
     const previous = cloneSnapshot(state);
     if (!applyImportedOrResetState(nextState)) {
       setTransferStatus("Sıfırlama kaydedilemedi.");
@@ -1607,10 +1767,13 @@
     if (dateInput) {
       dateInput.value = storage.todayStamp();
     }
+    setInstallmentValue(1);
+    syncPayMethodVisibility();
     renderCategories("Yemek");
     if (categoryInput) {
       categoryInput.value = "Yemek";
     }
+    updateDuplicateWarning();
   }
 
   function handleSubmit(event) {
@@ -1659,7 +1822,8 @@
           amount: amountInput ? amountInput.value : "",
           category: categoryInput ? categoryInput.value : "",
           note: noteInput ? noteInput.value : "",
-          date: dateInput ? dateInput.value : ""
+          date: dateInput ? dateInput.value : "",
+          installments: installmentInput ? installmentInput.value : "1"
         },
         isCardEdit ? editingCardId : isCashEdit ? editingId : null,
         state.categories
@@ -1700,19 +1864,27 @@
       renderStoredSummary();
       const after = currentCardSummary();
       const overLimit = after.card.limit > 0 && after.used > after.card.limit;
+      const dupNote = findDuplicateRecord(
+        cardResult.item.date,
+        cardResult.item.amount,
+        normalizeDupNote(cardResult.item.note, "Kart harcaması"),
+        cardResult.item.id
+      )
+        ? " Uyarı: Aynı gün, aynı tutar ve aynı açıklama ile kayıt zaten var."
+        : "";
       if (isEdit) {
         setEditMode(null);
-        setFormStatus("Kart harcaması güncellendi. Nakit bakiye değişmedi.");
+        setFormStatus("Kart harcaması güncellendi. Nakit bakiye değişmedi." + dupNote);
         setBanner(
-          "Durum: Kart harcaması güncellendi." + (overLimit ? " Kullanılan limit kart limitini aştı." : " ") + dataStatusText(),
-          overLimit ? "warn" : "info"
+          "Durum: Kart harcaması güncellendi." + (overLimit ? " Kullanılan limit kart limitini aştı." : " ") + dupNote + dataStatusText(),
+          overLimit || dupNote ? "warn" : "info"
         );
       } else {
         resetFormKeepType();
-        setFormStatus("Kart harcaması eklendi. Nakit bakiye değişmedi.");
+        setFormStatus("Kart harcaması eklendi. Nakit bakiye değişmedi." + dupNote);
         setBanner(
-          "Durum: Kart harcaması eklendi." + (overLimit ? " Kullanılan limit kart limitini aştı." : " ") + dataStatusText(),
-          overLimit ? "warn" : "info"
+          "Durum: Kart harcaması eklendi." + (overLimit ? " Kullanılan limit kart limitini aştı." : " ") + dupNote + dataStatusText(),
+          overLimit || dupNote ? "warn" : "info"
         );
       }
       if (amountInput) {
@@ -1804,14 +1976,22 @@
 
     renderStoredSummary();
     const kind = result.item.type === "income" ? "Gelir" : "Gider";
+    const dupNote = findDuplicateRecord(
+      result.item.date,
+      result.item.amount,
+      normalizeDupNote(result.item.note, "Kayıt"),
+      result.item.id
+    )
+      ? " Uyarı: Aynı gün, aynı tutar ve aynı açıklama ile kayıt zaten var."
+      : "";
     if (isEdit) {
       setEditMode(null);
-      setFormStatus(kind + " kaydı güncellendi.");
-      setBanner("Durum: " + kind + " kaydı güncellendi. " + dataStatusText(), "info");
+      setFormStatus(kind + " kaydı güncellendi." + dupNote);
+      setBanner("Durum: " + kind + " kaydı güncellendi." + dupNote + " " + dataStatusText(), dupNote ? "warn" : "info");
     } else {
       resetFormKeepType();
-      setFormStatus(kind + " kaydı eklendi.");
-      setBanner("Durum: " + kind + " kaydı eklendi. " + dataStatusText(), "info");
+      setFormStatus(kind + " kaydı eklendi." + dupNote);
+      setBanner("Durum: " + kind + " kaydı eklendi." + dupNote + " " + dataStatusText(), dupNote ? "warn" : "info");
     }
     if (amountInput) {
       amountInput.focus();
@@ -2850,6 +3030,19 @@
     for (let i = 0; i < typeRadios.length; i += 1) {
       typeRadios[i].addEventListener("change", syncPayMethodVisibility);
     }
+    const payRadios = form.querySelectorAll('input[name="paymentMethod"]');
+    for (let i = 0; i < payRadios.length; i += 1) {
+      payRadios[i].addEventListener("change", syncPayMethodVisibility);
+    }
+    if (amountInput) {
+      amountInput.addEventListener("input", updateDuplicateWarning);
+    }
+    if (noteInput) {
+      noteInput.addEventListener("input", updateDuplicateWarning);
+    }
+    if (dateInput) {
+      dateInput.addEventListener("change", updateDuplicateWarning);
+    }
     syncPayMethodVisibility();
   }
 
@@ -3167,6 +3360,14 @@
 
   if (importJsonInput) {
     importJsonInput.addEventListener("change", handleJsonImport);
+  }
+
+  if (importConfirmButton) {
+    importConfirmButton.addEventListener("click", confirmJsonImport);
+  }
+
+  if (importCancelButton) {
+    importCancelButton.addEventListener("click", cancelJsonImport);
   }
 
   if (resetDataButton) {

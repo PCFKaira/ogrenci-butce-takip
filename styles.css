@@ -296,6 +296,22 @@ input[type="file"]:focus-visible,
   overflow-wrap: anywhere;
 }
 
+.kpi-card-hint {
+  margin: 0;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--warn-border);
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--text);
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.kpi-card-hint[hidden] {
+  display: none;
+}
+
 .kpi[data-tone="negative"] .kpi-value {
   color: var(--danger);
 }
@@ -1000,6 +1016,39 @@ input[type="file"]:focus-visible,
   border-color: var(--danger);
 }
 
+.import-preview {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.import-preview[hidden] {
+  display: none;
+}
+
+.import-preview-text {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.duplicate-warning {
+  margin: 0;
+  min-width: 0;
+  color: var(--warn-border);
+  font-size: 0.92rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.duplicate-warning[hidden] {
+  display: none;
+}
+
 .tx-form {
   display: grid;
   gap: 12px;
@@ -1592,6 +1641,7 @@ body.help-open {
   .empty-state-actions button,
   .transfer-actions button,
   .transfer-reset button,
+  .import-preview .form-actions button,
   .shortcut-help-actions button,
   .actions button {
     width: 100%;

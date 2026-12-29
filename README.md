@@ -12,14 +12,17 @@ Yurt ve kampüs yaşamındaki burs, harçlık, yemek, ulaşım ve abonelik harca
 - Gelir/gider ekleme, düzenleme, silme ve kısa süreli geri alma (Undo)
 - Varsayılan ve özel kategori etiketleri
 - Aylık bütçe, kalan bakiye ve günlük güvenli limit
+- Bugün önerilen harcama: seçili ayın kalan günü ve gelir/bütçe durumuna göre; nakit 0 veya altındaysa kredi kartı/ekstre yönlendirmesi
 - Aylık üyelikler: ekleme, düzenleme, silme, aktif/pasif; vadesi gelenleri tek seferlik gider olarak işleme
 - Yatırma gününe göre gelir planı: beklenen/gerçekleşen gelir ve seçili aya göre kalan bakiye
 - Kredi Kartı ve Ekstre: kart adı, limit, kesim/son ödeme günü; kullanılan/kalan limit, %80/%100 doluluk rozeti; nakit bakiyeden ayrı kart harcaması; dönem ekstresi, Undo ile silme; kısmi/tam borç ödeme
+- Kart taksiti: 1, 3, 6, 9 veya 12 taksit; sonraki dönem ekstre özetinde beklenen taksit tutarı
 - Bütçe eşik rozetleri: normal, %80 uyarı, %100 aşım
 - Saf SVG kategori dağılımı ve günlük/aylık harcama trendi
 - Bellek içi arama; tür, kategori ve tarih aralığı filtresi
 - Tek tıkla yurt/kampüs örnek verisi yükleme ve temizleme
 - JSON yedekleme, CSV dışa aktarma, JSON içe aktarma ve güvenli sıfırlama
+- JSON içe aktarma önizlemesi (kayıt/abonelik/kart sayısı) ve aynı gün + tutar + açıklama için çift kayıt uyarısı
 - Koyu/açık tema, klavye kısayolları, yazdırma özeti
 - 375px mobil ve 1280px+ masaüstü düzen
 
@@ -48,8 +51,8 @@ Kısayol listesi için `?` tuşuna veya **Kısayollar** düğmesine basın.
 | `js/sample.js` | Yurt/kampüs örnek verisi |
 | `js/subscriptions.js` | Aylık üyelikler ve vade işleme |
 | `js/income-plan.js` | Yatırma gününe göre gelir planı |
-| `js/credit-card.js` | Kredi kartı limiti, ekstre dönemi ve borç özeti |
-| `js/transfer.js` | JSON/CSV aktarım ve CSV formül koruması |
+| `js/credit-card.js` | Kredi kartı limiti, taksit, ekstre dönemi ve borç özeti |
+| `js/transfer.js` | JSON/CSV aktarım, içe aktarma önizlemesi ve CSV formül koruması |
 | `js/shortcuts.js` | Klavye kısayolları ve odak yönetimi |
 | `PROJE_MAKALESI.md` | Problem, mimari ve kazanımlar |
 

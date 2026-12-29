@@ -12,7 +12,7 @@ Katmanlar:
 - **Veri:** `js/storage.js` güvenli JSON parse, tip kontrolü ve varsayılan duruma dönüş
 - **Görünüm modülleri:** liste, kategori, özet, SVG grafik/trend, filtre, örnek veri, üyelikler, gelir planı, kredi kartı ve ekstre, aktarım, kısayollar
 
-JSON yedekleme, CSV dışa aktarma ve JSON içe aktarma desteklenir. Bozuk veri uygulamayı çökertmez.
+JSON yedekleme, CSV dışa aktarma ve JSON içe aktarma desteklenir. İçe aktarmadan önce kayıt/abonelik/kart özeti gösterilir. Bozuk veri uygulamayı çökertmez.
 
 ## 3. Teknolojiler ve Sürümler
 - HTML5, CSS3 (CSS Variables, Grid/Flexbox)
@@ -28,10 +28,12 @@ JSON yedekleme, CSV dışa aktarma ve JSON içe aktarma desteklenir. Bozuk veri 
 
 ## 5. Hedef Kitle ve Kazanımlar
 - **Hedef Kitle:** Yurt ve kampüste yaşayan ön lisans/lisans öğrencileri.
-- **Kazanımlar:** Günlük güvenli harcama limiti hesabı, kategori bazlı görsel dağılım, XSS/CSV güvenlik korumaları ve yedekleme alışkanlığı.
+- **Kazanımlar:** Günlük güvenli harcama limiti ve bugün önerilen harcama hesabı, kategori bazlı görsel dağılım, XSS/CSV güvenlik korumaları ve yedekleme alışkanlığı.
 - **Aylık üyelikler:** Abonelikler eklenir, aktif/pasif yapılır; seçili ayda vadesi gelenler çift kayıt olmadan gider yazılır.
 - **Gelir planı:** KYK gibi yatırma günü kuralları tanımlanır; ay seçimine göre beklenen/gerçekleşen gelir ve kalan bakiye güncellenir.
 - **Kredi Kartı ve Ekstre:** Kart limiti, kesim ve son ödeme günü kaydedilir; nakit yetmediğinde harcama kredi kartına yazılır. Kullanılan limit, kalan limit, %80/%100 doluluk rozeti ve güncel ekstre borcu nakit bakiyeden ayrı izlenir. Ekstre dönemindeki harcamalar düzenlenip Undo ile silinebilir; kısmi veya tam ödeme kart borcunu düşürür ve istenirse ana bütçeye gider yazılır.
+- **Kart taksiti:** Kart harcamasına 1, 3, 6, 9 veya 12 taksit seçilir; sonraki dönemlerin ekstre özetinde beklenen taksit tutarı görünür. Eski kayıtlarda taksit yoksa tek çekim kabul edilir.
+- **İçe aktarma önizlemesi:** JSON seçilince kayıt, abonelik ve kart sayıları onaydan önce gösterilir. Aynı gün, aynı tutar ve aynı açıklama girilirse tek satırlık çift kayıt uyarısı çıkar.
 
 ## 6. 3 Adımlık Demo
 1. `index.html` dosyasını tarayıcıda açın; boş listede **Örnek veri yükle** ile yurt/kampüs kayıtlarını getirin.

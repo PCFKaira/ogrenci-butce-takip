@@ -15,6 +15,8 @@
     "Aralık"
   ];
   const PERIOD_SPAN = 12;
+  const FUTURE_SPAN = 11;
+  const ALLOWED_INSTALLMENTS = [1, 3, 6, 9, 12];
 
   function pad2(value) {
     return String(value).padStart(2, "0");
@@ -149,6 +151,98 @@
     return date >= bounds.start && date <= bounds.end;
   }
 
+  function installmentCount(item) {
+    const value = Number(item && item.installments);
+    for (let i = 0; i < ALLOWED_INSTALLMENTS.length; i += 1) {
+      if (ALLOWED_INSTALLMENTS[i] === value) {
+        return value;
+      }
+    }
+    return 1;
+  }
+
+  function installmentAmounts(amount, count) {
+    const total = Number.isFinite(amount) && amount > 0 ? roundMoney(amount) : 0;
+    const n = Number.isInteger(count) && count > 0 ? count : 1;
+    const cents = Math.round(total * 100);
+    const base = Math.floor(cents / n);
+    const slices = [];
+    let used = 0;
+    for (let i = 0; i < n - 1; i += 1) {
+      slices.push(base / 100);
+      used += base;
+    }
+    slices.push((cents - used) / 100);
+    return slices;
+  }
+
+  function monthDiff(fromPrefix, toPrefix) {
+    if (!isValidMonthPrefix(fromPrefix) || !isValidMonthPrefix(toPrefix)) {
+      return 0;
+    }
+    const from = Number(fromPrefix.slice(0, 4)) * 12 + Number(fromPrefix.slice(5, 7));
+    const to = Number(toPrefix.slice(0, 4)) * 12 + Number(toPrefix.slice(5, 7));
+    return to - from;
+  }
+
+  function purchasePeriodPrefix(item, card) {
+    const stamp = item && typeof item.date === "string" && isValidDateString(item.date)
+      ? item.date
+      : todayStamp();
+    return currentPeriodPrefix(card, stamp);
+  }
+
+  function installmentInPeriod(item, card, periodPrefix) {
+    if (!item) {
+      return null;
+    }
+    const count = installmentCount(item);
+    const start = purchasePeriodPrefix(item, card);
+    const offset = monthDiff(start, periodPrefix);
+    if (offset < 0 || offset >= count) {
+      return null;
+    }
+    const slices = installmentAmounts(item.amount, count);
+    return {
+      index: offset + 1,
+      count: count,
+      amount: slices[offset]
+    };
+  }
+
+  function collectPeriodInstallments(cardItems, card, periodPrefix) {
+    const list = Array.isArray(cardItems) ? cardItems : [];
+    const items = [];
+    let spend = 0;
+    let expected = 0;
+    for (let i = 0; i < list.length; i += 1) {
+      const slice = installmentInPeriod(list[i], card, periodPrefix);
+      if (!slice) {
+        continue;
+      }
+      const view = {
+        id: list[i].id,
+        category: list[i].category,
+        note: list[i].note,
+        date: list[i].date,
+        amount: slice.amount,
+        fullAmount: list[i].amount,
+        installments: slice.count,
+        installmentIndex: slice.index
+      };
+      items.push(view);
+      spend += slice.amount;
+      if (slice.count > 1) {
+        expected += slice.amount;
+      }
+    }
+    return {
+      items: items,
+      spend: roundMoney(spend),
+      expectedInstallment: roundMoney(expected)
+    };
+  }
+
   function sumAmounts(list) {
     const items = Array.isArray(list) ? list : [];
     let total = 0;
@@ -248,19 +342,10 @@
     const used = roundMoney(Math.max(0, charges - payments));
     const available = roundMoney(Math.max(0, safe.limit - used));
     const threshold = thresholdStatus(used, safe.limit);
-    const periodItems = [];
     const list = Array.isArray(cardItems) ? cardItems : [];
-    for (let i = 0; i < list.length; i += 1) {
-      if (itemInPeriod(list[i], selectedBounds)) {
-        periodItems.push(list[i]);
-      }
-    }
-    const currentCharges = [];
-    for (let i = 0; i < list.length; i += 1) {
-      if (itemInPeriod(list[i], currentBounds)) {
-        currentCharges.push(list[i]);
-      }
-    }
+    const selectedInstallments = collectPeriodInstallments(list, safe, selectedPrefix);
+    const currentInstallments = collectPeriodInstallments(list, safe, currentPrefix);
+    const periodItems = selectedInstallments.items;
     const statementDebt = used;
     const duePrefix = selectedPrefix;
     const dueDate = stampForMonthDay(
@@ -275,8 +360,9 @@
       charges: charges,
       payments: payments,
       statementDebt: statementDebt,
-      periodSpend: sumAmounts(periodItems),
-      currentPeriodSpend: sumAmounts(currentCharges),
+      periodSpend: selectedInstallments.spend,
+      currentPeriodSpend: currentInstallments.spend,
+      expectedInstallment: selectedInstallments.expectedInstallment,
       periodItems: periodItems,
       periodPrefix: selectedPrefix,
       currentPrefix: currentPrefix,
@@ -292,6 +378,14 @@
   function listPeriodOptions(card, today) {
     const current = currentPeriodPrefix(card, today);
     const options = [];
+    for (let offset = FUTURE_SPAN; offset >= 1; offset -= 1) {
+      const prefix = shiftMonthPrefix(current, offset);
+      const bounds = periodBounds(prefix, safeCard(card).statementDay);
+      options.push({
+        value: prefix,
+        label: monthLabelFromPrefix(prefix) + " · " + bounds.label
+      });
+    }
     for (let offset = 0; offset < PERIOD_SPAN; offset += 1) {
       const prefix = shiftMonthPrefix(current, -offset);
       const bounds = periodBounds(prefix, safeCard(card).statementDay);
@@ -414,13 +508,16 @@
     const data = summary && typeof summary === "object" ? summary : summarize(null, [], [], "", todayStamp());
     const items = Array.isArray(data.periodItems) ? data.periodItems.slice().sort(compareCardItems) : [];
 
+    const expected = Number.isFinite(data.expectedInstallment) ? data.expectedInstallment : 0;
     if (targets.caption) {
       targets.caption.textContent =
         data.bounds.label +
         " dönemi · " +
         items.length +
         " harcama · Dönem toplamı " +
-        formatMoney(data.periodSpend);
+        formatMoney(data.periodSpend) +
+        " · Beklenen taksit tutarı " +
+        formatMoney(expected);
     }
 
     if (targets.empty) {
@@ -429,7 +526,7 @@
     if (targets.emptyText) {
       targets.emptyText.textContent =
         items.length === 0
-          ? "Bu ekstre döneminde kart harcaması yok. Nakit yetmediğinde gideri kredi kartı olarak işleyebilirsiniz."
+          ? "Bu ekstre döneminde kart harcaması veya beklenen taksit yok. Nakit yetmediğinde gideri kredi kartı olarak işleyebilirsiniz."
           : "";
     }
 
@@ -467,6 +564,16 @@
 
       tags.appendChild(kindTag);
       tags.appendChild(categoryTag);
+
+      const installmentCountValue = installmentCount(item);
+      if (installmentCountValue > 1) {
+        const installmentTag = document.createElement("span");
+        installmentTag.className = "tx-tag";
+        installmentTag.dataset.kind = "card";
+        const index = Number.isInteger(item.installmentIndex) ? item.installmentIndex : 1;
+        installmentTag.textContent = String(index) + "/" + String(installmentCountValue) + " taksit";
+        tags.appendChild(installmentTag);
+      }
 
       const meta = document.createElement("span");
       meta.className = "tx-meta";
@@ -545,6 +652,8 @@
     renderStatementList: renderStatementList,
     fillDaySelect: fillDaySelect,
     formatMoney: formatMoney,
-    thresholdStatus: thresholdStatus
+    thresholdStatus: thresholdStatus,
+    installmentCount: installmentCount,
+    installmentInPeriod: installmentInPeriod
   };
 })(window);

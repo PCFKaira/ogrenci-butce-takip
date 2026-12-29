@@ -17,6 +17,7 @@
   const MAX_CARD_NAME = 80;
   const MAX_CARD_LIMIT = 100000000;
   const DEFAULT_CARD_NAME = "Kredi Kartı";
+  const ALLOWED_INSTALLMENTS = [1, 3, 6, 9, 12];
   const CATEGORIES = ["Yemek", "Ulaşım", "Barınma", "Eğitim", "Abonelik", "Burs", "Diğer"];
 
   function defaultCreditCard() {
@@ -545,6 +546,22 @@
     return text;
   }
 
+  function parseInstallments(raw) {
+    if (raw == null || raw === "") {
+      return 1;
+    }
+    const value = typeof raw === "number" ? raw : typeof raw === "string" ? Number(String(raw).trim()) : NaN;
+    if (!Number.isInteger(value)) {
+      return null;
+    }
+    for (let i = 0; i < ALLOWED_INSTALLMENTS.length; i += 1) {
+      if (ALLOWED_INSTALLMENTS[i] === value) {
+        return value;
+      }
+    }
+    return null;
+  }
+
   function parseCardLimit(raw) {
     if (typeof raw === "number") {
       if (!Number.isFinite(raw) || raw < 0 || raw > MAX_CARD_LIMIT) {
@@ -627,10 +644,15 @@
       id: id,
       category: category,
       note: note,
-      amount: Math.round(amount * 100) / 100
+      amount: Math.round(amount * 100) / 100,
+      installments: 1
     };
     if (typeof raw.date === "string" && isValidDateString(raw.date)) {
       item.date = raw.date;
+    }
+    const installments = parseInstallments(raw.installments);
+    if (installments !== null) {
+      item.installments = installments;
     }
     return item;
   }
@@ -752,6 +774,11 @@
       errors.date = "Geçerli bir tarih girin.";
     }
 
+    const installments = parseInstallments(raw.installments);
+    if (installments === null) {
+      errors.installments = "Taksit sayısı 1, 3, 6, 9 veya 12 olmalı.";
+    }
+
     if (Object.keys(errors).length > 0) {
       return { ok: false, item: null, errors: errors };
     }
@@ -764,7 +791,8 @@
         category: category,
         note: note,
         amount: amount,
-        date: date
+        date: date,
+        installments: installments
       },
       errors: {}
     };
@@ -1217,6 +1245,8 @@
     MAX_CARD_LIMIT: MAX_CARD_LIMIT,
     DEFAULT_BUDGET: DEFAULT_BUDGET,
     DEFAULT_CARD_NAME: DEFAULT_CARD_NAME,
+    ALLOWED_INSTALLMENTS: ALLOWED_INSTALLMENTS.slice(),
+    parseInstallments: parseInstallments,
     CATEGORIES: CATEGORIES.slice(),
     defaultState: defaultState,
     defaultCreditCard: defaultCreditCard,

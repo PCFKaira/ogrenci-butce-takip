@@ -307,18 +307,57 @@
     return next;
   }
 
+  function importCounts(state) {
+    const data = state && typeof state === "object" ? state : {};
+    return {
+      items: Array.isArray(data.items) ? data.items.length : 0,
+      subscriptions: Array.isArray(data.subscriptions) ? data.subscriptions.length : 0,
+      cardItems: Array.isArray(data.cardItems) ? data.cardItems.length : 0,
+      incomeRules: Array.isArray(data.incomeRules) ? data.incomeRules.length : 0,
+      cardPayments: Array.isArray(data.cardPayments) ? data.cardPayments.length : 0
+    };
+  }
+
+  function describeImportPreview(result) {
+    if (!result || !result.ok || !result.state) {
+      return "JSON önizlemesi hazırlanamadı.";
+    }
+    const counts = importCounts(result.state);
+    let text =
+      "Önizleme: " +
+      counts.items +
+      " kayıt, " +
+      counts.subscriptions +
+      " abonelik, " +
+      counts.cardItems +
+      " kart harcaması. Onaylamadan mevcut veri değişmez.";
+    if (result.droppedItems > 0) {
+      text += " " + result.droppedItems + " geçersiz kayıt ayıklanacak.";
+    } else if (result.recovered) {
+      text += " Bozuk alanlar güvenle düzeltilecek.";
+    }
+    return text;
+  }
+
   function describeImport(result) {
     if (!result || !result.ok || !result.state) {
       return "JSON içe aktarılamadı.";
     }
-    const count = Array.isArray(result.state.items) ? result.state.items.length : 0;
+    const counts = importCounts(result.state);
+    const summary =
+      counts.items +
+      " kayıt, " +
+      counts.subscriptions +
+      " abonelik, " +
+      counts.cardItems +
+      " kart harcaması";
     if (result.droppedItems > 0) {
-      return count + " kayıt içe aktarıldı; " + result.droppedItems + " geçersiz kayıt ayıklandı.";
+      return summary + " içe aktarıldı; " + result.droppedItems + " geçersiz kayıt ayıklandı.";
     }
     if (result.recovered) {
-      return count + " kayıt içe aktarıldı; bozuk alanlar güvenle düzeltildi.";
+      return summary + " içe aktarıldı; bozuk alanlar güvenle düzeltildi.";
     }
-    return count + " kayıt JSON yedekten yüklendi.";
+    return summary + " JSON yedekten yüklendi.";
   }
 
   global.BudgetTransfer = {
@@ -330,6 +369,8 @@
     downloadText: downloadText,
     buildResetState: buildResetState,
     describeImport: describeImport,
+    describeImportPreview: describeImportPreview,
+    importCounts: importCounts,
     csvCell: csvCell
   };
 })(window);

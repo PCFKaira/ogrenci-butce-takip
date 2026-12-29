@@ -29,10 +29,44 @@
     return name + " " + now.getFullYear();
   }
 
+  function isValidMonthPrefix(value) {
+    return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+  }
+
+  function daysInMonthPrefix(prefix) {
+    if (!isValidMonthPrefix(prefix)) {
+      return 31;
+    }
+    const year = Number(prefix.slice(0, 4));
+    const month = Number(prefix.slice(5, 7));
+    return new Date(year, month, 0).getDate();
+  }
+
+  function monthLabelFromPrefix(prefix) {
+    if (!isValidMonthPrefix(prefix)) {
+      return monthLabel();
+    }
+    const monthIndex = Number(prefix.slice(5, 7)) - 1;
+    return (MONTHS[monthIndex] || "") + " " + prefix.slice(0, 4);
+  }
+
   function daysLeftInMonth(date) {
     const now = date instanceof Date ? date : new Date();
     const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     return Math.max(1, lastDay - now.getDate() + 1);
+  }
+
+  function daysLeftForMonth(prefix, date) {
+    const now = date instanceof Date ? date : new Date();
+    const current = monthPrefix(now);
+    const selected = isValidMonthPrefix(prefix) ? prefix : current;
+    if (selected === current) {
+      return daysLeftInMonth(now);
+    }
+    if (selected > current) {
+      return daysInMonthPrefix(selected);
+    }
+    return 0;
   }
 
   function isInCurrentMonth(item, prefix) {
@@ -52,9 +86,9 @@
     return Math.round(value * 100) / 100;
   }
 
-  function summarizeMonth(items, budget, date) {
+  function summarizeMonth(items, budget, date, selectedPrefix) {
     const now = date instanceof Date ? date : new Date();
-    const prefix = monthPrefix(now);
+    const prefix = isValidMonthPrefix(selectedPrefix) ? selectedPrefix : monthPrefix(now);
     const list = Array.isArray(items) ? items : [];
     const safeBudget = Number.isFinite(budget) && budget >= 0 ? budget : 0;
     let income = 0;
@@ -81,9 +115,13 @@
     income = roundMoney(income);
     expense = roundMoney(expense);
     const remaining = roundMoney(safeBudget + income - expense);
-    const daysLeft = daysLeftInMonth(now);
-    const daily = remaining > 0 ? Math.round(remaining / daysLeft) : 0;
+    const daysLeft = daysLeftForMonth(prefix, now);
+    const cashEmpty = remaining <= 0;
+    const daily = !cashEmpty && daysLeft > 0 ? Math.round(remaining / daysLeft) : 0;
     const threshold = thresholdStatus(expense, safeBudget);
+    const cardHint = cashEmpty
+      ? "Nakit bakiye 0 veya altında. Harcamayı kredi kartı olarak işleyin ve Kredi Kartı ve Ekstre bölümünden takip edin."
+      : "";
 
     return {
       budget: roundMoney(safeBudget),
@@ -93,8 +131,10 @@
       daily: daily,
       daysLeft: daysLeft,
       counted: counted,
-      monthLabel: monthLabel(now),
+      monthLabel: monthLabelFromPrefix(prefix),
       prefix: prefix,
+      cashEmpty: cashEmpty,
+      cardHint: cardHint,
       usageRatio: threshold.ratio,
       usagePercent: threshold.percent,
       thresholdLevel: threshold.level
@@ -194,12 +234,18 @@
     setText(targets.month, data.monthLabel + " özeti");
     setText(
       targets.detail,
-      "Bu ay gelir: " +
+      data.monthLabel +
+        " gelir: " +
         money(data.income) +
-        " · Ay sonuna " +
+        " · Kalan gün: " +
         String(data.daysLeft) +
-        " gün · Günlük limit kalan bakiyenin günlere bölünmesidir."
+        " · Bugün önerilen harcama, kalan bakiyenin kalan günlere bölünmesidir."
     );
+    if (targets.cardHint) {
+      const hint = typeof data.cardHint === "string" ? data.cardHint : "";
+      targets.cardHint.hidden = hint === "";
+      targets.cardHint.textContent = hint;
+    }
 
     if (targets.balanceCard) {
       targets.balanceCard.dataset.tone = data.remaining < 0 ? "negative" : "ok";
@@ -248,6 +294,7 @@
     monthPrefix: monthPrefix,
     monthLabel: monthLabel,
     daysLeftInMonth: daysLeftInMonth,
+    daysLeftForMonth: daysLeftForMonth,
     summarizeMonth: summarizeMonth,
     thresholdStatus: thresholdStatus,
     renderKpis: renderKpis,

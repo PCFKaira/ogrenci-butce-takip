@@ -54,11 +54,12 @@
           <strong id="kpi-balance" class="kpi-value">0 ₺</strong>
         </article>
         <article class="card kpi" id="kpi-daily-card">
-          <span class="kpi-label">Günlük Güvenli Limit</span>
+          <span class="kpi-label">Bugün önerilen harcama</span>
           <strong id="kpi-daily" class="kpi-value">0 ₺</strong>
         </article>
       </div>
       <p id="kpi-detail" class="kpi-detail">Bu ay gelir ve kalan gün bilgisi burada görünür.</p>
+      <p id="kpi-card-hint" class="kpi-card-hint" role="status" hidden></p>
       <div id="budget-threshold" class="budget-threshold" data-level="ok">
         <div class="budget-threshold-head">
           <span id="budget-badge" class="status-badge" data-level="ok">Normal</span>
@@ -391,6 +392,18 @@
             <p id="err-payment-method" class="field-error" hidden></p>
           </fieldset>
 
+          <div class="field" id="installment-field" hidden>
+            <label for="tx-installments">Taksit sayısı</label>
+            <select id="tx-installments" name="installments" aria-describedby="err-installments">
+              <option value="1">1 (tek çekim)</option>
+              <option value="3">3</option>
+              <option value="6">6</option>
+              <option value="9">9</option>
+              <option value="12">12</option>
+            </select>
+            <p id="err-installments" class="field-error" hidden></p>
+          </div>
+
           <div class="field">
             <label for="tx-amount">Tutar (₺)</label>
             <input
@@ -444,6 +457,7 @@
             <button type="button" id="btn-cancel-edit" class="btn-secondary" hidden>Vazgeç</button>
           </div>
         </form>
+        <p id="duplicate-warning" class="duplicate-warning" role="status" hidden></p>
         <p id="form-status" class="form-status" role="status"></p>
 
         <div class="category-panel">
@@ -640,6 +654,13 @@
           aria-describedby="transfer-status err-import"
         />
         <p id="err-import" class="field-error" hidden></p>
+        <div id="import-preview" class="import-preview" hidden>
+          <p id="import-preview-text" class="import-preview-text"></p>
+          <div class="form-actions">
+            <button type="button" id="btn-import-confirm">İçe aktarmayı onayla</button>
+            <button type="button" id="btn-import-cancel" class="btn-secondary">Vazgeç</button>
+          </div>
+        </div>
       </div>
       <div class="transfer-reset">
         <p class="muted">Sıfırlama işlemleri, özel kategorileri, üyelikleri, gelir kurallarını, kredi kartı kayıtlarını ve aylık bütçeyi varsayılana döndürür. Tema tercihi korunur.</p>
