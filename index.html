@@ -45,7 +45,7 @@
 
     <section class="grid two-col">
       <article class="card">
-        <h2>İşlem Ekle</h2>
+        <h2 id="form-title">İşlem Ekle</h2>
         <p class="muted">Gelir veya gider kaydı ekleyin. Tutar zorunludur.</p>
         <form id="tx-form" class="tx-form" novalidate>
           <fieldset class="type-fieldset">
@@ -110,7 +110,10 @@
             <p id="err-date" class="field-error" hidden></p>
           </div>
 
-          <button type="submit">Kaydet</button>
+          <div class="form-actions">
+            <button type="submit" id="btn-save">Kaydet</button>
+            <button type="button" id="btn-cancel-edit" class="btn-secondary" hidden>Vazgeç</button>
+          </div>
         </form>
         <p id="form-status" class="form-status" role="status"></p>
       </article>
@@ -122,13 +125,19 @@
       </article>
     </section>
 
-    <section class="card">
-      <h2>İşlemler</h2>
-      <p id="empty-state" class="empty-state">Henüz işlem yok. Kayıtlar bu tarayıcıda yerel depoda tutulur.</p>
+    <section class="card" aria-labelledby="tx-list-title">
+      <h2 id="tx-list-title">İşlemler</h2>
+      <p id="empty-state" class="empty-state">Henüz işlem yok. Gelir veya gider eklemek için formu kullanın.</p>
+      <div id="undo-bar" class="undo-bar" role="status" hidden>
+        <p id="undo-text" class="undo-text"></p>
+        <button type="button" id="btn-undo">Geri al</button>
+      </div>
+      <ul id="tx-list" class="tx-list" aria-label="İşlem listesi" hidden></ul>
     </section>
   </main>
 
   <script src="js/storage.js"></script>
+  <script src="js/list.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

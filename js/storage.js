@@ -122,7 +122,7 @@
     return ("item-" + Date.now().toString(36) + "-" + rand).slice(0, MAX_ID);
   }
 
-  function validateItemInput(raw) {
+  function validateItemInput(raw, existingId) {
     const errors = {};
     if (!isPlainObject(raw)) {
       return { ok: false, item: null, errors: { form: "Geçersiz form verisi." } };
@@ -168,10 +168,12 @@
       return { ok: false, item: null, errors: errors };
     }
 
+    const keptId = asSafeString(typeof existingId === "string" ? existingId : "", MAX_ID);
+
     return {
       ok: true,
       item: {
-        id: createItemId(),
+        id: keptId || createItemId(),
         type: type,
         category: category,
         note: note,

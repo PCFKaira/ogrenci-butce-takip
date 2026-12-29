@@ -15,6 +15,7 @@
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
   --danger: #ffb4a8;
   --danger-bg: rgba(196, 72, 58, 0.18);
+  --income: #8ee0b5;
   --input-bg: #101722;
 }
 
@@ -34,6 +35,7 @@
   --shadow: 0 10px 24px rgba(20, 27, 36, 0.08);
   --danger: #9b2c20;
   --danger-bg: rgba(155, 44, 32, 0.1);
+  --income: #0f6b45;
   --input-bg: #f7fafc;
 }
 
@@ -148,6 +150,18 @@ input:focus-visible,
 select:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.btn-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: var(--danger);
 }
 
 .container {
@@ -308,8 +322,106 @@ select:focus-visible {
   font-size: 0.92rem;
 }
 
-.tx-form button[type="submit"] {
-  justify-self: start;
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.undo-bar[hidden],
+.tx-list[hidden],
+.empty-state[hidden],
+#btn-cancel-edit[hidden] {
+  display: none;
+}
+
+.undo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--warn-border);
+  background: var(--warn-bg);
+}
+
+.undo-text {
+  margin: 0;
+  min-width: 0;
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
+.tx-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.tx-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--input-bg);
+}
+
+.tx-main,
+.tx-side {
+  min-width: 0;
+}
+
+.tx-note {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+}
+
+.tx-meta {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.tx-side {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+
+.tx-amount {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.tx-item[data-type="income"] .tx-amount {
+  color: var(--income);
+}
+
+.tx-item[data-type="expense"] .tx-amount {
+  color: var(--danger);
+}
+
+.tx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.tx-actions button {
+  padding: 8px 12px;
 }
 
 @media (max-width: 900px) {
@@ -339,5 +451,18 @@ select:focus-visible {
 
   h1 {
     font-size: 1.3rem;
+  }
+
+  .tx-item {
+    flex-direction: column;
+  }
+
+  .tx-side {
+    width: 100%;
+    justify-items: start;
+  }
+
+  .tx-actions {
+    justify-content: flex-start;
   }
 }

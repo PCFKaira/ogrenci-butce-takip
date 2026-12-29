@@ -13,15 +13,27 @@
   const noteInput = document.getElementById("tx-note");
   const dateInput = document.getElementById("tx-date");
   const formStatus = document.getElementById("form-status");
+  const saveButton = document.getElementById("btn-save");
+  const cancelEditButton = document.getElementById("btn-cancel-edit");
+  const txList = document.getElementById("tx-list");
+  const undoBar = document.getElementById("undo-bar");
+  const undoText = document.getElementById("undo-text");
+  const undoButton = document.getElementById("btn-undo");
+  const formTitle = document.getElementById("form-title");
   const storage = window.BudgetStorage;
+  const listApi = window.BudgetList;
 
-  if (!themeButton || !statusBanner || !emptyState || !storage) {
+  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi) {
     return;
   }
 
   const loaded = storage.loadState();
   let state = loaded.state;
   let themeNote = "";
+  let editingId = null;
+  let pendingUndo = null;
+  let undoTimer = 0;
+  const UNDO_MS = 8000;
   const fieldErrors = {
     type: document.getElementById("err-type"),
     amount: document.getElementById("err-amount"),
@@ -82,11 +94,121 @@
     if (kpiBalance) kpiBalance.textContent = formatMoney(balance);
     if (kpiDaily) kpiDaily.textContent = formatMoney(daily);
 
+    renderTransactionList();
+  }
+
+  function renderTransactionList() {
+    listApi.renderList(txList, state.items);
     if (state.items.length === 0) {
+      emptyState.hidden = false;
       emptyState.textContent = "Henüz işlem yok. Gelir veya gider eklemek için formu kullanın.";
     } else {
-      emptyState.textContent = state.items.length + " kayıt yerel depoda tutuluyor.";
+      emptyState.hidden = true;
+      emptyState.textContent = "";
     }
+  }
+
+  function findItemIndex(id) {
+    if (typeof id !== "string" || !id) {
+      return -1;
+    }
+    for (let i = 0; i < state.items.length; i += 1) {
+      if (state.items[i].id === id) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  function setEditMode(item) {
+    editingId = item ? item.id : null;
+    if (formTitle) {
+      formTitle.textContent = item ? "İşlemi Düzenle" : "İşlem Ekle";
+    }
+    if (saveButton) {
+      saveButton.textContent = item ? "Güncelle" : "Kaydet";
+    }
+    if (cancelEditButton) {
+      cancelEditButton.hidden = !item;
+    }
+    if (!form) {
+      return;
+    }
+    if (!item) {
+      resetFormKeepType();
+      return;
+    }
+    const typeRadio = form.querySelector('input[name="type"][value="' + item.type + '"]');
+    if (typeRadio) {
+      typeRadio.checked = true;
+    }
+    if (amountInput) {
+      amountInput.value = String(item.amount).replace(".", ",");
+    }
+    if (categoryInput) {
+      categoryInput.value = item.category;
+    }
+    if (noteInput) {
+      noteInput.value = item.note === "Kayıt" ? "" : item.note;
+    }
+    if (dateInput) {
+      dateInput.value = item.date || storage.todayStamp();
+    }
+    clearFieldErrors();
+    setFormStatus("Kayıt düzenleniyor. Değişiklikleri kaydedin veya vazgeçin.");
+    if (amountInput) {
+      amountInput.focus();
+    }
+  }
+
+  function clearUndoTimer() {
+    if (undoTimer) {
+      window.clearTimeout(undoTimer);
+      undoTimer = 0;
+    }
+  }
+
+  function hideUndoBar() {
+    clearUndoTimer();
+    pendingUndo = null;
+    if (undoBar) {
+      undoBar.hidden = true;
+    }
+    if (undoText) {
+      undoText.textContent = "";
+    }
+  }
+
+  function showUndoBar(item) {
+    pendingUndo = item;
+    if (undoText) {
+      undoText.textContent = "Kayıt silindi. Kısa süre içinde geri alabilirsiniz.";
+    }
+    if (undoBar) {
+      undoBar.hidden = false;
+    }
+    clearUndoTimer();
+    undoTimer = window.setTimeout(function () {
+      hideUndoBar();
+    }, UNDO_MS);
+    if (undoButton && typeof undoButton.focus === "function") {
+      undoButton.focus();
+    }
+  }
+
+  function persistItems(nextItems) {
+    const previousItems = state.items;
+    state.items = nextItems;
+    const saved = persistState();
+    if (!saved) {
+      state.items = previousItems;
+      return false;
+    }
+    if (loaded.meta.source === "empty") {
+      loaded.meta.source = "ok";
+    }
+    loaded.meta.recovered = false;
+    return true;
   }
 
   function persistState() {
@@ -215,68 +337,194 @@
     clearFieldErrors();
     setFormStatus("");
 
-    if (state.items.length >= storage.MAX_ITEMS) {
+    const isEdit = typeof editingId === "string" && editingId !== "";
+    if (!isEdit && state.items.length >= storage.MAX_ITEMS) {
       setFormStatus("Kayıt sınırına ulaşıldı. Yeni işlem eklenemedi.");
       setBanner("Durum: Kayıt sınırına ulaşıldı.", "warn");
       return;
     }
 
-    const result = storage.validateItemInput({
-      type: selectedType(),
-      amount: amountInput ? amountInput.value : "",
-      category: categoryInput ? categoryInput.value : "",
-      note: noteInput ? noteInput.value : "",
-      date: dateInput ? dateInput.value : ""
-    });
+    if (isEdit && findItemIndex(editingId) === -1) {
+      setEditMode(null);
+      setFormStatus("Düzenlenen kayıt bulunamadı.");
+      setBanner("Durum: Düzenleme iptal edildi.", "warn");
+      return;
+    }
+
+    const result = storage.validateItemInput(
+      {
+        type: selectedType(),
+        amount: amountInput ? amountInput.value : "",
+        category: categoryInput ? categoryInput.value : "",
+        note: noteInput ? noteInput.value : "",
+        date: dateInput ? dateInput.value : ""
+      },
+      isEdit ? editingId : null
+    );
 
     if (!result.ok) {
       showFieldErrors(result.errors);
       setFormStatus("Formdaki hataları düzeltin.");
-      setBanner("Durum: Kayıt eklenemedi; girdi doğrulaması başarısız.", "warn");
+      setBanner(
+        isEdit
+          ? "Durum: Kayıt güncellenemedi; girdi doğrulaması başarısız."
+          : "Durum: Kayıt eklenemedi; girdi doğrulaması başarısız.",
+        "warn"
+      );
       return;
+    }
+
+    let nextItems;
+    if (isEdit) {
+      nextItems = state.items.map(function (item) {
+        return item.id === editingId ? result.item : item;
+      });
+    } else {
+      nextItems = state.items.concat([result.item]);
     }
 
     const normalized = storage.normalizeState({
       version: 1,
       budget: state.budget,
       theme: state.theme,
-      items: state.items.concat([result.item])
+      items: nextItems
     });
 
-    if (normalized.state.items.length !== state.items.length + 1) {
+    const expectedCount = isEdit ? state.items.length : state.items.length + 1;
+    if (normalized.state.items.length !== expectedCount) {
       setFormStatus("Kayıt şema doğrulamasından geçmedi.");
-      setBanner("Durum: Kayıt eklenemedi.", "warn");
+      setBanner(isEdit ? "Durum: Kayıt güncellenemedi." : "Durum: Kayıt eklenemedi.", "warn");
       return;
     }
 
-    const previousItems = state.items;
-    state.items = normalized.state.items;
-    const saved = persistState();
-    if (!saved) {
-      state.items = previousItems;
+    if (!persistItems(normalized.state.items)) {
       setFormStatus("Kayıt yerel depoya yazılamadı.");
       setBanner("Durum: Kayıt kaydedilemedi.", "warn");
       return;
     }
 
-    if (loaded.meta.source === "empty") {
-      loaded.meta.source = "ok";
-    }
-    loaded.meta.recovered = false;
-
     renderStoredSummary();
-    resetFormKeepType();
     const kind = result.item.type === "income" ? "Gelir" : "Gider";
-    setFormStatus(kind + " kaydı eklendi.");
-    setBanner("Durum: " + kind + " kaydı eklendi. " + dataStatusText(), "info");
+    if (isEdit) {
+      setEditMode(null);
+      setFormStatus(kind + " kaydı güncellendi.");
+      setBanner("Durum: " + kind + " kaydı güncellendi. " + dataStatusText(), "info");
+    } else {
+      resetFormKeepType();
+      setFormStatus(kind + " kaydı eklendi.");
+      setBanner("Durum: " + kind + " kaydı eklendi. " + dataStatusText(), "info");
+    }
     if (amountInput) {
       amountInput.focus();
+    }
+  }
+
+  function handleListClick(event) {
+    const button = event.target.closest("button[data-action]");
+    if (!button || !txList || !txList.contains(button)) {
+      return;
+    }
+    const row = button.closest(".tx-item");
+    const id = row ? row.dataset.id : "";
+    const index = findItemIndex(id);
+    if (index === -1) {
+      return;
+    }
+    const item = state.items[index];
+    if (button.dataset.action === "edit") {
+      hideUndoBar();
+      setEditMode(item);
+      setBanner("Durum: Kayıt düzenleme modunda.", "info");
+      return;
+    }
+    if (button.dataset.action === "delete") {
+      const snapshot = {
+        item: item,
+        index: index
+      };
+      const nextItems = state.items.filter(function (entry) {
+        return entry.id !== item.id;
+      });
+      if (!persistItems(nextItems)) {
+        setBanner("Durum: Kayıt silinemedi.", "warn");
+        return;
+      }
+      if (editingId === item.id) {
+        setEditMode(null);
+      }
+      renderStoredSummary();
+      showUndoBar(snapshot);
+      setFormStatus("Kayıt silindi.");
+      setBanner("Durum: Kayıt silindi. Geri almak için Geri al düğmesini kullanın.", "warn");
+    }
+  }
+
+  function handleUndo() {
+    if (!pendingUndo || !pendingUndo.item) {
+      hideUndoBar();
+      return;
+    }
+    if (state.items.length >= storage.MAX_ITEMS) {
+      setBanner("Durum: Kayıt sınırına ulaşıldığı için geri alınamadı.", "warn");
+      return;
+    }
+    const restored = pendingUndo.item;
+    const insertAt = Math.max(0, Math.min(pendingUndo.index, state.items.length));
+    const nextItems = state.items.slice();
+    nextItems.splice(insertAt, 0, restored);
+    const normalized = storage.normalizeState({
+      version: 1,
+      budget: state.budget,
+      theme: state.theme,
+      items: nextItems
+    });
+    if (normalized.state.items.length !== state.items.length + 1) {
+      setBanner("Durum: Kayıt geri alınamadı.", "warn");
+      return;
+    }
+    if (!persistItems(normalized.state.items)) {
+      setBanner("Durum: Geri alma kaydedilemedi.", "warn");
+      return;
+    }
+    hideUndoBar();
+    renderStoredSummary();
+    setFormStatus("Silinen kayıt geri alındı.");
+    setBanner("Durum: Silinen kayıt geri alındı. " + dataStatusText(), "info");
+    if (txList) {
+      const rows = txList.querySelectorAll(".tx-item");
+      let restoredRow = null;
+      for (let i = 0; i < rows.length; i += 1) {
+        if (rows[i].dataset.id === restored.id) {
+          restoredRow = rows[i];
+          break;
+        }
+      }
+      const editBtn = restoredRow ? restoredRow.querySelector('button[data-action="edit"]') : null;
+      if (editBtn && typeof editBtn.focus === "function") {
+        editBtn.focus();
+      }
     }
   }
 
   if (form && dateInput) {
     dateInput.value = storage.todayStamp();
     form.addEventListener("submit", handleSubmit);
+  }
+
+  if (cancelEditButton) {
+    cancelEditButton.addEventListener("click", function () {
+      setEditMode(null);
+      setFormStatus("Düzenleme iptal edildi.");
+      setBanner("Durum: Düzenleme iptal edildi. " + dataStatusText(), "info");
+    });
+  }
+
+  if (txList) {
+    txList.addEventListener("click", handleListClick);
+  }
+
+  if (undoButton) {
+    undoButton.addEventListener("click", handleUndo);
   }
 
   renderStoredSummary();
