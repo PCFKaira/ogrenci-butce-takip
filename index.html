@@ -46,8 +46,73 @@
     <section class="grid two-col">
       <article class="card">
         <h2>İşlem Ekle</h2>
-        <p class="muted">Bu kart form yerleşimi için ayrıldı.</p>
-        <div class="placeholder" aria-hidden="true"></div>
+        <p class="muted">Gelir veya gider kaydı ekleyin. Tutar zorunludur.</p>
+        <form id="tx-form" class="tx-form" novalidate>
+          <fieldset class="type-fieldset">
+            <legend>Tür</legend>
+            <div class="type-options">
+              <label class="choice">
+                <input type="radio" name="type" value="expense" checked />
+                Gider
+              </label>
+              <label class="choice">
+                <input type="radio" name="type" value="income" />
+                Gelir
+              </label>
+            </div>
+            <p id="err-type" class="field-error" hidden></p>
+          </fieldset>
+
+          <div class="field">
+            <label for="tx-amount">Tutar (₺)</label>
+            <input
+              id="tx-amount"
+              name="amount"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              maxlength="16"
+              aria-describedby="err-amount"
+            />
+            <p id="err-amount" class="field-error" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="tx-category">Kategori</label>
+            <select id="tx-category" name="category" aria-describedby="err-category">
+              <option value="Yemek">Yemek</option>
+              <option value="Ulaşım">Ulaşım</option>
+              <option value="Barınma">Barınma</option>
+              <option value="Eğitim">Eğitim</option>
+              <option value="Abonelik">Abonelik</option>
+              <option value="Burs">Burs</option>
+              <option value="Diğer">Diğer</option>
+            </select>
+            <p id="err-category" class="field-error" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="tx-note">Açıklama</label>
+            <input
+              id="tx-note"
+              name="note"
+              type="text"
+              maxlength="80"
+              autocomplete="off"
+              aria-describedby="err-note"
+            />
+            <p id="err-note" class="field-error" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="tx-date">Tarih</label>
+            <input id="tx-date" name="date" type="date" aria-describedby="err-date" />
+            <p id="err-date" class="field-error" hidden></p>
+          </div>
+
+          <button type="submit">Kaydet</button>
+        </form>
+        <p id="form-status" class="form-status" role="status"></p>
       </article>
 
       <article class="card">

@@ -8,6 +8,7 @@
   const MAX_NOTE = 80;
   const MAX_CATEGORY = 40;
   const MAX_ID = 64;
+  const CATEGORIES = ["Yemek", "Ulaşım", "Barınma", "Eğitim", "Abonelik", "Burs", "Diğer"];
 
   function defaultState() {
     return {
@@ -70,6 +71,115 @@
 
   function normalizeTheme(value) {
     return value === "light" ? "light" : "dark";
+  }
+
+  function isAllowedCategory(value) {
+    return CATEGORIES.indexOf(value) !== -1;
+  }
+
+  function parseAmountInput(raw) {
+    if (typeof raw === "number") {
+      if (!Number.isFinite(raw) || raw <= 0 || raw > MAX_AMOUNT) {
+        return null;
+      }
+      return Math.round(raw * 100) / 100;
+    }
+    if (typeof raw !== "string") {
+      return null;
+    }
+    const text = raw.trim().replace(/\s+/g, "").replace(",", ".");
+    if (!/^\d+(\.\d{1,2})?$/.test(text)) {
+      return null;
+    }
+    const amount = Number(text);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT) {
+      return null;
+    }
+    return Math.round(amount * 100) / 100;
+  }
+
+  function isValidDateString(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return false;
+    }
+    const parts = value.split("-");
+    const year = Number(parts[0]);
+    const month = Number(parts[1]);
+    const day = Number(parts[2]);
+    const date = new Date(year, month - 1, day);
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+  }
+
+  function todayStamp() {
+    const now = new Date();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return now.getFullYear() + "-" + month + "-" + day;
+  }
+
+  function createItemId() {
+    const rand = Math.random().toString(36).slice(2, 8);
+    return ("item-" + Date.now().toString(36) + "-" + rand).slice(0, MAX_ID);
+  }
+
+  function validateItemInput(raw) {
+    const errors = {};
+    if (!isPlainObject(raw)) {
+      return { ok: false, item: null, errors: { form: "Geçersiz form verisi." } };
+    }
+
+    const type = raw.type === "income" || raw.type === "expense" ? raw.type : null;
+    if (!type) {
+      errors.type = "Gelir veya gider seçin.";
+    }
+
+    const amount = parseAmountInput(raw.amount);
+    if (amount === null) {
+      errors.amount = "Tutar 0'dan büyük olmalı ve en fazla iki ondalık içermelidir.";
+    }
+
+    const category = asSafeString(raw.category, MAX_CATEGORY);
+    if (!category || !isAllowedCategory(category)) {
+      errors.category = "Listeden bir kategori seçin.";
+    }
+
+    let note = "Kayıt";
+    if (raw.note != null && raw.note !== "") {
+      if (typeof raw.note !== "string") {
+        errors.note = "Açıklama metin olmalı.";
+      } else {
+        const trimmed = raw.note.replace(/\s+/g, " ").trim();
+        if (trimmed.length > MAX_NOTE) {
+          errors.note = "Açıklama en fazla 80 karakter olabilir.";
+        } else if (trimmed) {
+          note = trimmed;
+        }
+      }
+    }
+
+    let date = raw.date;
+    if (date == null || date === "") {
+      date = todayStamp();
+    } else if (!isValidDateString(date)) {
+      errors.date = "Geçerli bir tarih girin.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      return { ok: false, item: null, errors: errors };
+    }
+
+    return {
+      ok: true,
+      item: {
+        id: createItemId(),
+        type: type,
+        category: category,
+        note: note,
+        amount: amount,
+        date: date
+      },
+      errors: {}
+    };
   }
 
   function normalizeItem(raw, index) {
@@ -215,9 +325,14 @@
 
   global.BudgetStorage = {
     STORAGE_KEY: STORAGE_KEY,
+    MAX_ITEMS: MAX_ITEMS,
+    MAX_NOTE: MAX_NOTE,
+    CATEGORIES: CATEGORIES.slice(),
     defaultState: defaultState,
     safeParseJson: safeParseJson,
     normalizeState: normalizeState,
+    validateItemInput: validateItemInput,
+    todayStamp: todayStamp,
     loadState: loadState,
     saveState: saveState
   };
