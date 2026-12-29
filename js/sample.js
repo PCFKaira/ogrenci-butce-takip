@@ -82,7 +82,7 @@
   }
 
   function existingIdMap(items) {
-    const map = {};
+    const map = Object.create(null);
     const list = Array.isArray(items) ? items : [];
     for (let i = 0; i < list.length; i += 1) {
       const item = list[i];

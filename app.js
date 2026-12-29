@@ -524,7 +524,9 @@
       }
       if (filterEmpty) {
         filterEmpty.hidden = true;
-        filterEmpty.textContent = "";
+      }
+      if (filterEmptyText) {
+        filterEmptyText.textContent = "";
       }
       return;
     }

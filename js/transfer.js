@@ -1,7 +1,7 @@
 (function (global) {
   const storage = global.BudgetStorage;
   const CSV_HEADERS = ["id", "tur", "kategori", "aciklama", "tutar", "tarih"];
-  const FORMULA_PREFIX = /^[=+\-@]/;
+  const FORMULA_PREFIX = /^[\t\r\n ]*[=+\-@]/;
 
   function maxRawLength() {
     return storage && Number.isFinite(storage.MAX_RAW_LENGTH) ? storage.MAX_RAW_LENGTH : 512000;
@@ -169,8 +169,12 @@
     const name = typeof file.name === "string" ? file.name.toLocaleLowerCase("tr-TR") : "";
     const type = typeof file.type === "string" ? file.type.toLocaleLowerCase("tr-TR") : "";
     const jsonName = name.endsWith(".json");
-    const jsonType = type === "application/json" || type === "text/json" || type === "";
-    if (!jsonName && !jsonType) {
+    const jsonType =
+      type === "" ||
+      type === "application/json" ||
+      type === "text/json" ||
+      type === "application/octet-stream";
+    if (!jsonName || !jsonType) {
       return { ok: false, error: "Yalnızca .json yedek dosyası içe aktarılabilir." };
     }
     if (typeof file.size === "number" && file.size > maxRawLength()) {

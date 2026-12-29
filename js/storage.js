@@ -143,7 +143,7 @@
 
   function normalizeCategories(raw, items) {
     const categories = CATEGORIES.slice();
-    const seen = {};
+    const seen = Object.create(null);
     let recovered = false;
 
     for (let i = 0; i < categories.length; i += 1) {
@@ -391,7 +391,7 @@
       amount: Math.round(amount * 100) / 100
     };
 
-    if (typeof raw.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.date)) {
+    if (typeof raw.date === "string" && isValidDateString(raw.date)) {
       item.date = raw.date;
     }
 
@@ -419,6 +419,7 @@
     }
 
     const items = [];
+    const seenIds = Object.create(null);
     if (Array.isArray(input.items)) {
       if (input.items.length > MAX_ITEMS) {
         droppedItems += input.items.length - MAX_ITEMS;
@@ -426,8 +427,23 @@
       }
       const limit = Math.min(input.items.length, MAX_ITEMS);
       for (let i = 0; i < limit; i += 1) {
-        const item = normalizeItem(input.items[i], i);
+        const rawItem = input.items[i];
+        const item = normalizeItem(rawItem, i);
         if (item) {
+          if (isPlainObject(rawItem) && rawItem.date != null && rawItem.date !== "" && item.date !== rawItem.date) {
+            recovered = true;
+          }
+          if (seenIds[item.id]) {
+            let suffix = 1;
+            let nextId = (item.id + "-" + String(suffix)).slice(0, MAX_ID);
+            while (seenIds[nextId]) {
+              suffix += 1;
+              nextId = (item.id + "-" + String(suffix)).slice(0, MAX_ID);
+            }
+            item.id = nextId;
+            recovered = true;
+          }
+          seenIds[item.id] = true;
           items.push(item);
         } else {
           droppedItems += 1;
