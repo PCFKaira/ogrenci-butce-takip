@@ -100,6 +100,133 @@
       </form>
     </section>
 
+    <section class="card plan-card" aria-labelledby="income-plan-title">
+      <div class="plan-head">
+        <div class="plan-head-copy">
+          <h2 id="income-plan-title">Aylık gelir planı</h2>
+          <p id="income-plan-caption" class="muted">Yatırma gününe göre beklenen gelir. Ay seçimi özeti günceller.</p>
+        </div>
+        <div class="month-picker">
+          <button type="button" id="btn-plan-month-prev" class="btn-secondary" aria-label="Gelir planında önceki ay">Önceki</button>
+          <div class="month-picker-field">
+            <label for="plan-month-select">Ay</label>
+            <select id="plan-month-select" aria-describedby="income-plan-caption"></select>
+          </div>
+          <button type="button" id="btn-plan-month-next" class="btn-secondary" aria-label="Gelir planında sonraki ay">Sonraki</button>
+        </div>
+      </div>
+      <div class="grid kpis income-kpis" aria-label="Gelir planı özeti">
+        <article class="card kpi">
+          <span class="kpi-label">Beklenen gelir</span>
+          <strong id="kpi-expected-income" class="kpi-value">0 ₺</strong>
+        </article>
+        <article class="card kpi">
+          <span class="kpi-label">Gerçekleşen gelir</span>
+          <strong id="kpi-actual-income" class="kpi-value">0 ₺</strong>
+        </article>
+        <article class="card kpi" id="kpi-plan-balance-card">
+          <span class="kpi-label">Kalan bakiye</span>
+          <strong id="kpi-plan-balance" class="kpi-value">0 ₺</strong>
+        </article>
+      </div>
+      <p id="income-plan-detail" class="kpi-detail">Seçili ay için beklenen ve gerçekleşen gelir burada görünür.</p>
+      <div id="income-rule-empty" class="empty-state" role="status">
+        <p id="income-rule-empty-text" class="empty-state-text">Henüz gelir kuralı yok. KYK için ayın 9’u, diğer burs için ay sonu gibi kurallar ekleyebilirsiniz.</p>
+        <div class="empty-state-actions">
+          <button type="button" id="btn-load-sample-income">Örnek veri yükle</button>
+        </div>
+      </div>
+      <ul id="income-rule-list" class="rule-list" aria-label="Gelir kuralları" hidden></ul>
+      <form id="income-rule-form" class="rule-form no-print" novalidate>
+        <h3 id="income-rule-form-title">Gelir kuralı ekle</h3>
+        <div class="rule-form-grid">
+          <div class="field">
+            <label for="income-rule-name">Ad</label>
+            <input id="income-rule-name" name="name" type="text" maxlength="80" autocomplete="off" aria-describedby="err-income-rule-name" />
+            <p id="err-income-rule-name" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="income-rule-amount">Tutar (₺)</label>
+            <input id="income-rule-amount" name="amount" type="text" inputmode="decimal" maxlength="16" autocomplete="off" aria-describedby="err-income-rule-amount" />
+            <p id="err-income-rule-amount" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="income-rule-category">Kategori</label>
+            <select id="income-rule-category" name="category" aria-describedby="err-income-rule-category"></select>
+            <p id="err-income-rule-category" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="income-rule-day">Yatırma günü</label>
+            <select id="income-rule-day" name="depositDay" aria-describedby="err-income-rule-day"></select>
+            <p id="err-income-rule-day" class="field-error" hidden></p>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" id="btn-save-income-rule">Kaydet</button>
+          <button type="button" id="btn-cancel-income-rule" class="btn-secondary" hidden>Vazgeç</button>
+        </div>
+        <p id="income-rule-status" class="form-status" role="status"></p>
+      </form>
+    </section>
+
+    <section class="card subscription-card" aria-labelledby="subscription-title">
+      <h2 id="subscription-title">Aylık üyelikler</h2>
+      <p class="muted">Abonelikleri ekleyin, aktif veya pasif yapın. Seçili ayda vadesi gelenler tek seferlik gider olarak işlenir.</p>
+      <div class="upcoming-panel">
+        <h3 id="upcoming-title">Yaklaşan üyelikler</h3>
+        <p id="upcoming-caption" class="muted">Seçili ay için yaklaşan veya işlenmemiş üyelikler.</p>
+        <div id="upcoming-empty" class="empty-state" role="status">
+          <p id="upcoming-empty-text" class="empty-state-text">Henüz üyelik yok. Üyelik ekleyince yaklaşan ödemeler burada görünür.</p>
+        </div>
+        <ul id="upcoming-list" class="rule-list" aria-labelledby="upcoming-title" hidden></ul>
+        <div class="form-actions no-print">
+          <button type="button" id="btn-post-subscriptions">Vadesi gelenleri işle</button>
+        </div>
+        <p id="subscription-post-status" class="form-status" role="status"></p>
+      </div>
+      <div id="subscription-empty" class="empty-state" role="status">
+        <p id="subscription-empty-text" class="empty-state-text">Henüz üyelik yok. Cursor gibi aylık ücretleri ekleyebilir veya örnek veri yükleyebilirsiniz.</p>
+        <div class="empty-state-actions">
+          <button type="button" id="btn-load-sample-subscription">Örnek veri yükle</button>
+        </div>
+      </div>
+      <ul id="subscription-list" class="rule-list" aria-label="Üyelik listesi" hidden></ul>
+      <form id="subscription-form" class="rule-form no-print" novalidate>
+        <h3 id="subscription-form-title">Üyelik ekle</h3>
+        <div class="rule-form-grid">
+          <div class="field">
+            <label for="subscription-name">Ad</label>
+            <input id="subscription-name" name="name" type="text" maxlength="80" autocomplete="off" aria-describedby="err-subscription-name" />
+            <p id="err-subscription-name" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="subscription-amount">Tutar (₺)</label>
+            <input id="subscription-amount" name="amount" type="text" inputmode="decimal" maxlength="16" autocomplete="off" aria-describedby="err-subscription-amount" />
+            <p id="err-subscription-amount" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="subscription-category">Kategori</label>
+            <select id="subscription-category" name="category" aria-describedby="err-subscription-category"></select>
+            <p id="err-subscription-category" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="subscription-day">Ödeme günü</label>
+            <select id="subscription-day" name="payDay" aria-describedby="err-subscription-day"></select>
+            <p id="err-subscription-day" class="field-error" hidden></p>
+          </div>
+        </div>
+        <label class="choice">
+          <input id="subscription-active" name="active" type="checkbox" checked />
+          Aktif üyelik
+        </label>
+        <div class="form-actions">
+          <button type="submit" id="btn-save-subscription">Kaydet</button>
+          <button type="button" id="btn-cancel-subscription" class="btn-secondary" hidden>Vazgeç</button>
+        </div>
+        <p id="subscription-status" class="form-status" role="status"></p>
+      </form>
+    </section>
+
     <section class="grid two-col">
       <article class="card form-card no-print">
         <h2 id="form-title">İşlem Ekle</h2>
@@ -371,7 +498,7 @@
         <p id="err-import" class="field-error" hidden></p>
       </div>
       <div class="transfer-reset">
-        <p class="muted">Sıfırlama işlemleri, özel kategorileri ve aylık bütçeyi varsayılana döndürür. Tema tercihi korunur.</p>
+        <p class="muted">Sıfırlama işlemleri, özel kategorileri, üyelikleri, gelir kurallarını ve aylık bütçeyi varsayılana döndürür. Tema tercihi korunur.</p>
         <button type="button" id="btn-reset-data" class="btn-danger">Tüm veriyi sıfırla</button>
       </div>
     </section>
@@ -405,6 +532,8 @@
   <script src="js/trend.js"></script>
   <script src="js/filters.js"></script>
   <script src="js/sample.js"></script>
+  <script src="js/subscriptions.js"></script>
+  <script src="js/income-plan.js"></script>
   <script src="js/transfer.js"></script>
   <script src="js/shortcuts.js"></script>
   <script src="app.js"></script>

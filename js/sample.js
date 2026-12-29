@@ -189,6 +189,101 @@
     };
   }
 
+  function sampleSubscriptions() {
+    return [
+      {
+        id: "sample-sub-cursor",
+        name: "Cursor aylık",
+        amount: 640,
+        category: "Abonelik",
+        payDay: 12,
+        active: true
+      },
+      {
+        id: "sample-sub-internet",
+        name: "Öğrenci internet paketi",
+        amount: 149.9,
+        category: "Abonelik",
+        payDay: 6,
+        active: true
+      }
+    ];
+  }
+
+  function sampleIncomeRules() {
+    return [
+      {
+        id: "sample-inc-kyk",
+        name: "KYK bursu",
+        amount: 3000,
+        category: "Burs",
+        depositDay: 9,
+        lastDay: false
+      },
+      {
+        id: "sample-inc-diger",
+        name: "Diğer burs",
+        amount: 1500,
+        category: "Burs",
+        depositDay: 31,
+        lastDay: true
+      },
+      {
+        id: "sample-inc-harclik",
+        name: "Aile harçlığı",
+        amount: 3500,
+        category: "Diğer",
+        depositDay: 3,
+        lastDay: false
+      }
+    ];
+  }
+
+  function mergeSampleRules(currentSubscriptions, currentIncomeRules, categories) {
+    const allowed = Array.isArray(categories) && categories.length ? categories : storage.CATEGORIES;
+    const subscriptions = Array.isArray(currentSubscriptions) ? currentSubscriptions.slice() : [];
+    const incomeRules = Array.isArray(currentIncomeRules) ? currentIncomeRules.slice() : [];
+    let addedSubscriptions = 0;
+    let addedIncomeRules = 0;
+
+    if (subscriptions.length === 0 && storage && typeof storage.validateSubscriptionInput === "function") {
+      const samples = sampleSubscriptions();
+      for (let i = 0; i < samples.length; i += 1) {
+        const raw = samples[i];
+        const result = storage.validateSubscriptionInput(raw, raw.id, allowed);
+        if (result.ok && result.subscription) {
+          subscriptions.push(result.subscription);
+          addedSubscriptions += 1;
+        }
+      }
+    }
+
+    if (incomeRules.length === 0 && storage && typeof storage.validateIncomeRuleInput === "function") {
+      const samples = sampleIncomeRules();
+      for (let i = 0; i < samples.length; i += 1) {
+        const raw = samples[i];
+        const payload = {
+          name: raw.name,
+          amount: raw.amount,
+          category: raw.category,
+          depositDay: raw.lastDay ? "last" : raw.depositDay
+        };
+        const result = storage.validateIncomeRuleInput(payload, raw.id, allowed);
+        if (result.ok && result.rule) {
+          incomeRules.push(result.rule);
+          addedIncomeRules += 1;
+        }
+      }
+    }
+
+    return {
+      subscriptions: subscriptions,
+      incomeRules: incomeRules,
+      addedSubscriptions: addedSubscriptions,
+      addedIncomeRules: addedIncomeRules
+    };
+  }
+
   function describeStatus(items) {
     const sampleCount = countSampleItems(items);
     const total = Array.isArray(items) ? items.length : 0;
@@ -211,6 +306,7 @@
     stripSampleItems: stripSampleItems,
     buildSampleItems: buildSampleItems,
     mergeSampleItems: mergeSampleItems,
+    mergeSampleRules: mergeSampleRules,
     describeStatus: describeStatus
   };
 })(window);

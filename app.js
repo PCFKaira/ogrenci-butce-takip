@@ -93,6 +93,48 @@
   const importJsonInput = document.getElementById("import-json");
   const importError = document.getElementById("err-import");
   const resetDataButton = document.getElementById("btn-reset-data");
+  const planMonthSelect = document.getElementById("plan-month-select");
+  const planMonthPrevButton = document.getElementById("btn-plan-month-prev");
+  const planMonthNextButton = document.getElementById("btn-plan-month-next");
+  const incomePlanCaption = document.getElementById("income-plan-caption");
+  const incomePlanDetail = document.getElementById("income-plan-detail");
+  const kpiExpectedIncome = document.getElementById("kpi-expected-income");
+  const kpiActualIncome = document.getElementById("kpi-actual-income");
+  const kpiPlanBalance = document.getElementById("kpi-plan-balance");
+  const kpiPlanBalanceCard = document.getElementById("kpi-plan-balance-card");
+  const incomeRuleList = document.getElementById("income-rule-list");
+  const incomeRuleEmpty = document.getElementById("income-rule-empty");
+  const incomeRuleEmptyText = document.getElementById("income-rule-empty-text");
+  const incomeRuleForm = document.getElementById("income-rule-form");
+  const incomeRuleFormTitle = document.getElementById("income-rule-form-title");
+  const incomeRuleName = document.getElementById("income-rule-name");
+  const incomeRuleAmount = document.getElementById("income-rule-amount");
+  const incomeRuleCategory = document.getElementById("income-rule-category");
+  const incomeRuleDay = document.getElementById("income-rule-day");
+  const incomeRuleStatus = document.getElementById("income-rule-status");
+  const saveIncomeRuleButton = document.getElementById("btn-save-income-rule");
+  const cancelIncomeRuleButton = document.getElementById("btn-cancel-income-rule");
+  const loadSampleIncomeButton = document.getElementById("btn-load-sample-income");
+  const upcomingCaption = document.getElementById("upcoming-caption");
+  const upcomingEmpty = document.getElementById("upcoming-empty");
+  const upcomingEmptyText = document.getElementById("upcoming-empty-text");
+  const upcomingList = document.getElementById("upcoming-list");
+  const postSubscriptionsButton = document.getElementById("btn-post-subscriptions");
+  const subscriptionPostStatus = document.getElementById("subscription-post-status");
+  const subscriptionList = document.getElementById("subscription-list");
+  const subscriptionEmpty = document.getElementById("subscription-empty");
+  const subscriptionEmptyText = document.getElementById("subscription-empty-text");
+  const subscriptionForm = document.getElementById("subscription-form");
+  const subscriptionFormTitle = document.getElementById("subscription-form-title");
+  const subscriptionName = document.getElementById("subscription-name");
+  const subscriptionAmount = document.getElementById("subscription-amount");
+  const subscriptionCategory = document.getElementById("subscription-category");
+  const subscriptionDay = document.getElementById("subscription-day");
+  const subscriptionActive = document.getElementById("subscription-active");
+  const subscriptionStatus = document.getElementById("subscription-status");
+  const saveSubscriptionButton = document.getElementById("btn-save-subscription");
+  const cancelSubscriptionButton = document.getElementById("btn-cancel-subscription");
+  const loadSampleSubscriptionButton = document.getElementById("btn-load-sample-subscription");
   const storage = window.BudgetStorage;
   const listApi = window.BudgetList;
   const categoryApi = window.BudgetCategories;
@@ -101,10 +143,12 @@
   const trendApi = window.BudgetTrend;
   const filterApi = window.BudgetFilters;
   const sampleApi = window.BudgetSample;
+  const subscriptionApi = window.BudgetSubscriptions;
+  const incomePlanApi = window.BudgetIncomePlan;
   const transferApi = window.BudgetTransfer;
   const shortcutsApi = window.BudgetShortcuts;
 
-  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi || !chartApi || !trendApi || !filterApi || !sampleApi || !transferApi || !shortcutsApi) {
+  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi || !chartApi || !trendApi || !filterApi || !sampleApi || !subscriptionApi || !incomePlanApi || !transferApi || !shortcutsApi) {
     return;
   }
 
@@ -113,8 +157,16 @@
   if (!Array.isArray(state.categories) || state.categories.length === 0) {
     state.categories = storage.CATEGORIES.slice();
   }
+  if (!Array.isArray(state.subscriptions)) {
+    state.subscriptions = [];
+  }
+  if (!Array.isArray(state.incomeRules)) {
+    state.incomeRules = [];
+  }
   let themeNote = "";
   let editingId = null;
+  let editingSubscriptionId = null;
+  let editingIncomeRuleId = null;
   let pendingUndo = null;
   let undoTimer = 0;
   let selectedMonth = trendApi.currentMonthPrefix();
@@ -288,7 +340,9 @@
       budget: state.budget,
       theme: state.theme,
       categories: state.categories,
-      items: state.items
+      items: state.items,
+      subscriptions: state.subscriptions,
+      incomeRules: state.incomeRules
     };
     if (overrides && typeof overrides === "object") {
       if (Object.prototype.hasOwnProperty.call(overrides, "budget")) {
@@ -303,6 +357,12 @@
       if (Object.prototype.hasOwnProperty.call(overrides, "items")) {
         next.items = overrides.items;
       }
+      if (Object.prototype.hasOwnProperty.call(overrides, "subscriptions")) {
+        next.subscriptions = overrides.subscriptions;
+      }
+      if (Object.prototype.hasOwnProperty.call(overrides, "incomeRules")) {
+        next.incomeRules = overrides.incomeRules;
+      }
     }
     return next;
   }
@@ -314,6 +374,16 @@
   function renderCategories(selected) {
     const selectedName = typeof selected === "string" && selected ? selected : currentCategoryValue();
     categoryApi.renderSelect(categoryInput, state.categories, selectedName);
+    categoryApi.renderSelect(
+      subscriptionCategory,
+      state.categories,
+      subscriptionCategory && subscriptionCategory.value ? subscriptionCategory.value : "Abonelik"
+    );
+    categoryApi.renderSelect(
+      incomeRuleCategory,
+      state.categories,
+      incomeRuleCategory && incomeRuleCategory.value ? incomeRuleCategory.value : "Burs"
+    );
     categoryApi.renderTags(categoryTags, state.categories, categoryEmpty);
     const nextCategory = filterApi.renderCategoryOptions(
       filterCategory,
@@ -429,6 +499,7 @@
     renderTransactionList();
     renderCategoryChart();
     renderSpendingTrend();
+    renderPlanPanels();
   }
 
   function renderCategoryChart() {
@@ -467,14 +538,78 @@
     if (result && trendApi.isValidMonthPrefix(result.month)) {
       selectedMonth = result.month;
     }
+    syncPlanMonthSelect();
+  }
+
+  function syncPlanMonthSelect() {
+    if (!planMonthSelect || !monthSelect) {
+      return;
+    }
+    planMonthSelect.replaceChildren();
+    const fragment = document.createDocumentFragment();
+    for (let i = 0; i < monthSelect.options.length; i += 1) {
+      const option = document.createElement("option");
+      option.value = monthSelect.options[i].value;
+      option.textContent = monthSelect.options[i].textContent;
+      fragment.appendChild(option);
+    }
+    planMonthSelect.appendChild(fragment);
+    planMonthSelect.value = selectedMonth;
+  }
+
+  function renderPlanPanels() {
+    const monthLabel = trendApi.monthLabelFromPrefix(selectedMonth);
+    const summary = incomePlanApi.summarize(state.incomeRules, state.items, state.budget, selectedMonth);
+    incomePlanApi.renderSummary(
+      {
+        expected: kpiExpectedIncome,
+        actual: kpiActualIncome,
+        remaining: kpiPlanBalance,
+        remainingCard: kpiPlanBalanceCard,
+        detail: incomePlanDetail
+      },
+      summary,
+      monthLabel
+    );
+    if (incomePlanCaption) {
+      incomePlanCaption.textContent =
+        monthLabel + " için yatırma gününe göre beklenen gelir, gerçekleşen gelir ve kalan bakiye.";
+    }
+    incomePlanApi.renderList(
+      incomeRuleList,
+      state.incomeRules,
+      selectedMonth,
+      incomeRuleEmpty,
+      incomeRuleEmptyText
+    );
+    subscriptionApi.renderUpcoming(
+      {
+        caption: upcomingCaption,
+        empty: upcomingEmpty,
+        emptyText: upcomingEmptyText,
+        list: upcomingList
+      },
+      state.subscriptions,
+      state.items,
+      selectedMonth,
+      monthLabel
+    );
+    subscriptionApi.renderList(
+      subscriptionList,
+      state.subscriptions,
+      subscriptionEmpty,
+      subscriptionEmptyText
+    );
   }
 
   function applySelectedMonth(nextMonth, announce) {
     const normalized = trendApi.normalizeMonthPrefix(nextMonth);
     selectedMonth = normalized;
     renderSpendingTrend();
+    renderPlanPanels();
+    setNodeStatus(subscriptionPostStatus, "");
     if (announce) {
-      setBanner("Durum: " + trendApi.monthLabelFromPrefix(selectedMonth) + " trendi gösteriliyor. " + dataStatusText(), "info");
+      setBanner("Durum: " + trendApi.monthLabelFromPrefix(selectedMonth) + " özeti gösteriliyor. " + dataStatusText(), "info");
     }
   }
 
@@ -720,12 +855,16 @@
     state.theme = nextState.theme;
     state.categories = nextState.categories;
     state.items = nextState.items;
+    state.subscriptions = Array.isArray(nextState.subscriptions) ? nextState.subscriptions : [];
+    state.incomeRules = Array.isArray(nextState.incomeRules) ? nextState.incomeRules : [];
     const saved = persistState();
     if (!saved) {
       state.budget = previous.budget;
       state.theme = previous.theme;
       state.categories = previous.categories;
       state.items = previous.items;
+      state.subscriptions = previous.subscriptions;
+      state.incomeRules = previous.incomeRules;
       return false;
     }
     if (loaded.meta.source === "empty") {
@@ -791,7 +930,9 @@
       budget: base.budget,
       theme: base.theme,
       categories: Array.isArray(base.categories) ? base.categories.slice() : storage.CATEGORIES.slice(),
-      items: Array.isArray(base.items) ? base.items.slice() : []
+      items: Array.isArray(base.items) ? base.items.slice() : [],
+      subscriptions: Array.isArray(base.subscriptions) ? base.subscriptions.slice() : [],
+      incomeRules: Array.isArray(base.incomeRules) ? base.incomeRules.slice() : []
     };
   }
 
@@ -919,7 +1060,7 @@
 
   function resetAllData() {
     const confirmed = window.confirm(
-      "Tüm işlemler, özel kategoriler ve aylık bütçe sıfırlansın mı? Tema tercihi korunur. Bu işlem geri alınabilir."
+      "Tüm işlemler, özel kategoriler, üyelikler, gelir kuralları ve aylık bütçe sıfırlansın mı? Tema tercihi korunur. Bu işlem geri alınabilir."
     );
     if (!confirmed) {
       setTransferStatus("Sıfırlama iptal edildi.");
@@ -973,13 +1114,14 @@
       return;
     }
 
-    if (merged.alreadyComplete) {
+    const mergedRulesPreview = sampleApi.mergeSampleRules(state.subscriptions, state.incomeRules, state.categories);
+    if (merged.alreadyComplete && mergedRulesPreview.addedSubscriptions === 0 && mergedRulesPreview.addedIncomeRules === 0) {
       renderSampleControls();
       setBanner("Durum: Yurt/kampüs örnek verisi zaten yüklü. " + dataStatusText(), "info");
       return;
     }
 
-    if (merged.addedCount === 0) {
+    if (merged.addedCount === 0 && mergedRulesPreview.addedSubscriptions === 0 && mergedRulesPreview.addedIncomeRules === 0) {
       renderSampleControls();
       setBanner("Durum: Örnek veri eklenemedi. Kayıt sınırını kontrol edin.", "warn");
       return;
@@ -989,10 +1131,13 @@
       state.items.length === 0 && state.budget === storage.DEFAULT_BUDGET
         ? sampleApi.SAMPLE_BUDGET
         : state.budget;
+    const mergedRules = sampleApi.mergeSampleRules(state.subscriptions, state.incomeRules, state.categories);
     const normalized = storage.normalizeState(
       snapshotState({
         items: merged.items,
-        budget: nextBudget
+        budget: nextBudget,
+        subscriptions: mergedRules.subscriptions,
+        incomeRules: mergedRules.incomeRules
       })
     );
 
@@ -1015,7 +1160,14 @@
     selectedMonth = trendApi.currentMonthPrefix();
     renderStoredSummary();
     setBanner(
-      "Durum: " + merged.addedCount + " yurt/kampüs örnek kaydı yüklendi. " + dataStatusText(),
+      "Durum: " +
+        merged.addedCount +
+        " yurt/kampüs örnek kaydı yüklendi" +
+        (mergedRules.addedSubscriptions || mergedRules.addedIncomeRules
+          ? "; örnek üyelik ve gelir kuralları eklendi"
+          : "") +
+        ". " +
+        dataStatusText(),
       "info"
     );
     if (loadSampleButton && typeof loadSampleButton.focus === "function") {
@@ -1218,6 +1370,17 @@
       return;
     }
 
+    if (isEdit) {
+      const originalIndex = findItemIndex(editingId);
+      const original = originalIndex === -1 ? null : state.items[originalIndex];
+      if (original && original.source === "subscription") {
+        result.item.source = "subscription";
+        if (original.ruleId) {
+          result.item.ruleId = original.ruleId;
+        }
+      }
+    }
+
     let nextItems;
     if (isEdit) {
       nextItems = state.items.map(function (item) {
@@ -1351,6 +1514,46 @@
       return;
     }
 
+    if (pendingUndo.mode === "subscription" && pendingUndo.subscription) {
+      if (state.subscriptions.length >= storage.MAX_SUBSCRIPTIONS) {
+        setBanner("Durum: Üyelik sınırına ulaşıldığı için geri alınamadı.", "warn");
+        return;
+      }
+      const restoredSub = pendingUndo.subscription;
+      const insertAt = Math.max(0, Math.min(pendingUndo.index, state.subscriptions.length));
+      const nextSubscriptions = state.subscriptions.slice();
+      nextSubscriptions.splice(insertAt, 0, restoredSub);
+      const normalized = storage.normalizeState(snapshotState({ subscriptions: nextSubscriptions }));
+      if (!persistSnapshot(normalized.state)) {
+        setBanner("Durum: Geri alma kaydedilemedi.", "warn");
+        return;
+      }
+      hideUndoBar();
+      renderStoredSummary();
+      setBanner("Durum: Silinen üyelik geri alındı. " + dataStatusText(), "info");
+      return;
+    }
+
+    if (pendingUndo.mode === "income-rule" && pendingUndo.rule) {
+      if (state.incomeRules.length >= storage.MAX_INCOME_RULES) {
+        setBanner("Durum: Gelir kuralı sınırına ulaşıldığı için geri alınamadı.", "warn");
+        return;
+      }
+      const restoredRule = pendingUndo.rule;
+      const insertAt = Math.max(0, Math.min(pendingUndo.index, state.incomeRules.length));
+      const nextRules = state.incomeRules.slice();
+      nextRules.splice(insertAt, 0, restoredRule);
+      const normalized = storage.normalizeState(snapshotState({ incomeRules: nextRules }));
+      if (!persistSnapshot(normalized.state)) {
+        setBanner("Durum: Geri alma kaydedilemedi.", "warn");
+        return;
+      }
+      hideUndoBar();
+      renderStoredSummary();
+      setBanner("Durum: Silinen gelir kuralı geri alındı. " + dataStatusText(), "info");
+      return;
+    }
+
     if (!pendingUndo.item) {
       hideUndoBar();
       return;
@@ -1481,6 +1684,541 @@
     }
   }
 
+  function setNodeStatus(node, message) {
+    if (node) {
+      node.textContent = message || "";
+    }
+  }
+
+  function clearRuleErrors(errorMap, inputMap) {
+    const keys = Object.keys(errorMap);
+    for (let i = 0; i < keys.length; i += 1) {
+      const key = keys[i];
+      if (errorMap[key]) {
+        errorMap[key].hidden = true;
+        errorMap[key].textContent = "";
+      }
+      if (inputMap[key]) {
+        inputMap[key].removeAttribute("aria-invalid");
+      }
+    }
+  }
+
+  function showRuleErrors(errors, errorMap, inputMap) {
+    clearRuleErrors(errorMap, inputMap);
+    const keys = Object.keys(errors || {});
+    let firstFocus = null;
+    for (let i = 0; i < keys.length; i += 1) {
+      const key = keys[i];
+      const message = errors[key];
+      if (errorMap[key] && typeof message === "string") {
+        errorMap[key].hidden = false;
+        errorMap[key].textContent = message;
+      }
+      if (inputMap[key]) {
+        inputMap[key].setAttribute("aria-invalid", "true");
+        if (!firstFocus) {
+          firstFocus = inputMap[key];
+        }
+      }
+    }
+    if (firstFocus && typeof firstFocus.focus === "function") {
+      firstFocus.focus();
+    }
+  }
+
+  const subscriptionErrors = {
+    name: document.getElementById("err-subscription-name"),
+    amount: document.getElementById("err-subscription-amount"),
+    category: document.getElementById("err-subscription-category"),
+    payDay: document.getElementById("err-subscription-day")
+  };
+  const subscriptionInputs = {
+    name: subscriptionName,
+    amount: subscriptionAmount,
+    category: subscriptionCategory,
+    payDay: subscriptionDay
+  };
+  const incomeRuleErrors = {
+    name: document.getElementById("err-income-rule-name"),
+    amount: document.getElementById("err-income-rule-amount"),
+    category: document.getElementById("err-income-rule-category"),
+    depositDay: document.getElementById("err-income-rule-day")
+  };
+  const incomeRuleInputs = {
+    name: incomeRuleName,
+    amount: incomeRuleAmount,
+    category: incomeRuleCategory,
+    depositDay: incomeRuleDay
+  };
+
+  function findSubscriptionIndex(id) {
+    if (typeof id !== "string" || !id) {
+      return -1;
+    }
+    for (let i = 0; i < state.subscriptions.length; i += 1) {
+      if (state.subscriptions[i].id === id) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  function findIncomeRuleIndex(id) {
+    if (typeof id !== "string" || !id) {
+      return -1;
+    }
+    for (let i = 0; i < state.incomeRules.length; i += 1) {
+      if (state.incomeRules[i].id === id) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  function resetSubscriptionForm() {
+    editingSubscriptionId = null;
+    if (subscriptionFormTitle) {
+      subscriptionFormTitle.textContent = "Üyelik ekle";
+    }
+    if (saveSubscriptionButton) {
+      saveSubscriptionButton.textContent = "Kaydet";
+    }
+    if (cancelSubscriptionButton) {
+      cancelSubscriptionButton.hidden = true;
+    }
+    if (subscriptionForm) {
+      subscriptionForm.reset();
+    }
+    if (subscriptionActive) {
+      subscriptionActive.checked = true;
+    }
+    if (subscriptionDay) {
+      subscriptionDay.value = "1";
+    }
+    renderCategories();
+    if (subscriptionCategory) {
+      subscriptionCategory.value = "Abonelik";
+    }
+    clearRuleErrors(subscriptionErrors, subscriptionInputs);
+  }
+
+  function resetIncomeRuleForm() {
+    editingIncomeRuleId = null;
+    if (incomeRuleFormTitle) {
+      incomeRuleFormTitle.textContent = "Gelir kuralı ekle";
+    }
+    if (saveIncomeRuleButton) {
+      saveIncomeRuleButton.textContent = "Kaydet";
+    }
+    if (cancelIncomeRuleButton) {
+      cancelIncomeRuleButton.hidden = true;
+    }
+    if (incomeRuleForm) {
+      incomeRuleForm.reset();
+    }
+    if (incomeRuleDay) {
+      incomeRuleDay.value = "1";
+    }
+    renderCategories();
+    if (incomeRuleCategory) {
+      incomeRuleCategory.value = "Burs";
+    }
+    clearRuleErrors(incomeRuleErrors, incomeRuleInputs);
+  }
+
+  function setSubscriptionEditMode(subscription) {
+    editingSubscriptionId = subscription ? subscription.id : null;
+    if (!subscription) {
+      resetSubscriptionForm();
+      return;
+    }
+    if (subscriptionFormTitle) {
+      subscriptionFormTitle.textContent = "Üyeliği düzenle";
+    }
+    if (saveSubscriptionButton) {
+      saveSubscriptionButton.textContent = "Güncelle";
+    }
+    if (cancelSubscriptionButton) {
+      cancelSubscriptionButton.hidden = false;
+    }
+    if (subscriptionName) {
+      subscriptionName.value = subscription.name;
+    }
+    if (subscriptionAmount) {
+      subscriptionAmount.value = String(subscription.amount).replace(".", ",");
+    }
+    renderCategories();
+    if (subscriptionCategory) {
+      subscriptionCategory.value = subscription.category;
+    }
+    if (subscriptionDay) {
+      subscriptionDay.value = String(subscription.payDay);
+    }
+    if (subscriptionActive) {
+      subscriptionActive.checked = subscription.active !== false;
+    }
+    clearRuleErrors(subscriptionErrors, subscriptionInputs);
+    setNodeStatus(subscriptionStatus, "Üyelik düzenleniyor. Değişiklikleri kaydedin veya vazgeçin.");
+    if (subscriptionName) {
+      subscriptionName.focus();
+    }
+  }
+
+  function setIncomeRuleEditMode(rule) {
+    editingIncomeRuleId = rule ? rule.id : null;
+    if (!rule) {
+      resetIncomeRuleForm();
+      return;
+    }
+    if (incomeRuleFormTitle) {
+      incomeRuleFormTitle.textContent = "Gelir kuralını düzenle";
+    }
+    if (saveIncomeRuleButton) {
+      saveIncomeRuleButton.textContent = "Güncelle";
+    }
+    if (cancelIncomeRuleButton) {
+      cancelIncomeRuleButton.hidden = false;
+    }
+    if (incomeRuleName) {
+      incomeRuleName.value = rule.name;
+    }
+    if (incomeRuleAmount) {
+      incomeRuleAmount.value = String(rule.amount).replace(".", ",");
+    }
+    renderCategories();
+    if (incomeRuleCategory) {
+      incomeRuleCategory.value = rule.category;
+    }
+    if (incomeRuleDay) {
+      incomeRuleDay.value = rule.lastDay ? "last" : String(rule.depositDay);
+    }
+    clearRuleErrors(incomeRuleErrors, incomeRuleInputs);
+    setNodeStatus(incomeRuleStatus, "Gelir kuralı düzenleniyor. Değişiklikleri kaydedin veya vazgeçin.");
+    if (incomeRuleName) {
+      incomeRuleName.focus();
+    }
+  }
+
+  function handleSubscriptionSubmit(event) {
+    event.preventDefault();
+    clearRuleErrors(subscriptionErrors, subscriptionInputs);
+    setNodeStatus(subscriptionStatus, "");
+
+    const isEdit = typeof editingSubscriptionId === "string" && editingSubscriptionId !== "";
+    if (!isEdit && state.subscriptions.length >= storage.MAX_SUBSCRIPTIONS) {
+      setNodeStatus(subscriptionStatus, "Üyelik sınırına ulaşıldı.");
+      setBanner("Durum: Üyelik sınırına ulaşıldı.", "warn");
+      return;
+    }
+
+    const result = storage.validateSubscriptionInput(
+      {
+        name: subscriptionName ? subscriptionName.value : "",
+        amount: subscriptionAmount ? subscriptionAmount.value : "",
+        category: subscriptionCategory ? subscriptionCategory.value : "",
+        payDay: subscriptionDay ? subscriptionDay.value : "",
+        active: subscriptionActive ? subscriptionActive.checked : true
+      },
+      isEdit ? editingSubscriptionId : null,
+      state.categories
+    );
+
+    if (!result.ok) {
+      showRuleErrors(result.errors, subscriptionErrors, subscriptionInputs);
+      setNodeStatus(subscriptionStatus, "Formdaki hataları düzeltin.");
+      setBanner("Durum: Üyelik kaydedilemedi; girdi doğrulaması başarısız.", "warn");
+      return;
+    }
+
+    let nextSubscriptions;
+    if (isEdit) {
+      nextSubscriptions = state.subscriptions.map(function (entry) {
+        return entry.id === editingSubscriptionId ? result.subscription : entry;
+      });
+    } else {
+      nextSubscriptions = state.subscriptions.concat([result.subscription]);
+    }
+
+    const normalized = storage.normalizeState(snapshotState({ subscriptions: nextSubscriptions }));
+    const expectedCount = isEdit ? state.subscriptions.length : state.subscriptions.length + 1;
+    if (normalized.state.subscriptions.length !== expectedCount) {
+      setNodeStatus(subscriptionStatus, "Üyelik şema doğrulamasından geçmedi.");
+      setBanner("Durum: Üyelik kaydedilemedi.", "warn");
+      return;
+    }
+
+    if (!persistSnapshot(normalized.state)) {
+      setNodeStatus(subscriptionStatus, "Üyelik yerel depoya yazılamadı.");
+      setBanner("Durum: Üyelik kaydedilemedi.", "warn");
+      return;
+    }
+
+    resetSubscriptionForm();
+    renderStoredSummary();
+    setNodeStatus(subscriptionStatus, isEdit ? "Üyelik güncellendi." : "Üyelik eklendi.");
+    setBanner("Durum: Üyelik " + (isEdit ? "güncellendi. " : "eklendi. ") + dataStatusText(), "info");
+  }
+
+  function handleIncomeRuleSubmit(event) {
+    event.preventDefault();
+    clearRuleErrors(incomeRuleErrors, incomeRuleInputs);
+    setNodeStatus(incomeRuleStatus, "");
+
+    const isEdit = typeof editingIncomeRuleId === "string" && editingIncomeRuleId !== "";
+    if (!isEdit && state.incomeRules.length >= storage.MAX_INCOME_RULES) {
+      setNodeStatus(incomeRuleStatus, "Gelir kuralı sınırına ulaşıldı.");
+      setBanner("Durum: Gelir kuralı sınırına ulaşıldı.", "warn");
+      return;
+    }
+
+    const result = storage.validateIncomeRuleInput(
+      {
+        name: incomeRuleName ? incomeRuleName.value : "",
+        amount: incomeRuleAmount ? incomeRuleAmount.value : "",
+        category: incomeRuleCategory ? incomeRuleCategory.value : "",
+        depositDay: incomeRuleDay ? incomeRuleDay.value : ""
+      },
+      isEdit ? editingIncomeRuleId : null,
+      state.categories
+    );
+
+    if (!result.ok) {
+      showRuleErrors(result.errors, incomeRuleErrors, incomeRuleInputs);
+      setNodeStatus(incomeRuleStatus, "Formdaki hataları düzeltin.");
+      setBanner("Durum: Gelir kuralı kaydedilemedi; girdi doğrulaması başarısız.", "warn");
+      return;
+    }
+
+    let nextRules;
+    if (isEdit) {
+      nextRules = state.incomeRules.map(function (entry) {
+        return entry.id === editingIncomeRuleId ? result.rule : entry;
+      });
+    } else {
+      nextRules = state.incomeRules.concat([result.rule]);
+    }
+
+    const normalized = storage.normalizeState(snapshotState({ incomeRules: nextRules }));
+    const expectedCount = isEdit ? state.incomeRules.length : state.incomeRules.length + 1;
+    if (normalized.state.incomeRules.length !== expectedCount) {
+      setNodeStatus(incomeRuleStatus, "Gelir kuralı şema doğrulamasından geçmedi.");
+      setBanner("Durum: Gelir kuralı kaydedilemedi.", "warn");
+      return;
+    }
+
+    if (!persistSnapshot(normalized.state)) {
+      setNodeStatus(incomeRuleStatus, "Gelir kuralı yerel depoya yazılamadı.");
+      setBanner("Durum: Gelir kuralı kaydedilemedi.", "warn");
+      return;
+    }
+
+    resetIncomeRuleForm();
+    renderStoredSummary();
+    setNodeStatus(incomeRuleStatus, isEdit ? "Gelir kuralı güncellendi." : "Gelir kuralı eklendi.");
+    setBanner("Durum: Gelir kuralı " + (isEdit ? "güncellendi. " : "eklendi. ") + dataStatusText(), "info");
+  }
+
+  function handleSubscriptionListClick(event) {
+    const button = event.target.closest("button[data-action]");
+    if (!button || !subscriptionList || !subscriptionList.contains(button)) {
+      return;
+    }
+    const row = button.closest(".rule-item");
+    const id = row ? row.dataset.id : "";
+    const index = findSubscriptionIndex(id);
+    if (index === -1) {
+      return;
+    }
+    const subscription = state.subscriptions[index];
+    if (button.dataset.action === "edit") {
+      hideUndoBar();
+      setSubscriptionEditMode(subscription);
+      setBanner("Durum: Üyelik düzenleme modunda.", "info");
+      return;
+    }
+    if (button.dataset.action === "toggle") {
+      const nextSubscriptions = state.subscriptions.map(function (entry) {
+        if (entry.id !== subscription.id) {
+          return entry;
+        }
+        return {
+          id: entry.id,
+          name: entry.name,
+          amount: entry.amount,
+          category: entry.category,
+          payDay: entry.payDay,
+          active: !entry.active
+        };
+      });
+      const normalized = storage.normalizeState(snapshotState({ subscriptions: nextSubscriptions }));
+      if (!persistSnapshot(normalized.state)) {
+        setBanner("Durum: Üyelik durumu değiştirilemedi.", "warn");
+        return;
+      }
+      renderStoredSummary();
+      setBanner(
+        "Durum: " + subscription.name + (subscription.active ? " pasif yapıldı. " : " aktif yapıldı. ") + dataStatusText(),
+        "info"
+      );
+      return;
+    }
+    if (button.dataset.action === "delete") {
+      const snapshot = {
+        mode: "subscription",
+        subscription: subscription,
+        index: index
+      };
+      const nextSubscriptions = state.subscriptions.filter(function (entry) {
+        return entry.id !== subscription.id;
+      });
+      const normalized = storage.normalizeState(snapshotState({ subscriptions: nextSubscriptions }));
+      if (!persistSnapshot(normalized.state)) {
+        setBanner("Durum: Üyelik silinemedi.", "warn");
+        return;
+      }
+      if (editingSubscriptionId === subscription.id) {
+        resetSubscriptionForm();
+      }
+      renderStoredSummary();
+      pendingUndo = snapshot;
+      if (undoText) {
+        undoText.textContent = "Üyelik silindi. Kısa süre içinde geri alabilirsiniz.";
+      }
+      if (undoBar) {
+        undoBar.hidden = false;
+      }
+      clearUndoTimer();
+      undoTimer = window.setTimeout(function () {
+        hideUndoBar();
+      }, UNDO_MS);
+      if (undoButton && typeof undoButton.focus === "function") {
+        undoButton.focus();
+      }
+      setBanner("Durum: Üyelik silindi. Geri almak için Geri al düğmesini kullanın.", "warn");
+    }
+  }
+
+  function handleIncomeRuleListClick(event) {
+    const button = event.target.closest("button[data-action]");
+    if (!button || !incomeRuleList || !incomeRuleList.contains(button)) {
+      return;
+    }
+    const row = button.closest(".rule-item");
+    const id = row ? row.dataset.id : "";
+    const index = findIncomeRuleIndex(id);
+    if (index === -1) {
+      return;
+    }
+    const rule = state.incomeRules[index];
+    if (button.dataset.action === "edit") {
+      hideUndoBar();
+      setIncomeRuleEditMode(rule);
+      setBanner("Durum: Gelir kuralı düzenleme modunda.", "info");
+      return;
+    }
+    if (button.dataset.action === "delete") {
+      const snapshot = {
+        mode: "income-rule",
+        rule: rule,
+        index: index
+      };
+      const nextRules = state.incomeRules.filter(function (entry) {
+        return entry.id !== rule.id;
+      });
+      const normalized = storage.normalizeState(snapshotState({ incomeRules: nextRules }));
+      if (!persistSnapshot(normalized.state)) {
+        setBanner("Durum: Gelir kuralı silinemedi.", "warn");
+        return;
+      }
+      if (editingIncomeRuleId === rule.id) {
+        resetIncomeRuleForm();
+      }
+      renderStoredSummary();
+      pendingUndo = snapshot;
+      if (undoText) {
+        undoText.textContent = "Gelir kuralı silindi. Kısa süre içinde geri alabilirsiniz.";
+      }
+      if (undoBar) {
+        undoBar.hidden = false;
+      }
+      clearUndoTimer();
+      undoTimer = window.setTimeout(function () {
+        hideUndoBar();
+      }, UNDO_MS);
+      if (undoButton && typeof undoButton.focus === "function") {
+        undoButton.focus();
+      }
+      setBanner("Durum: Gelir kuralı silindi. Geri almak için Geri al düğmesini kullanın.", "warn");
+    }
+  }
+
+  function handlePostSubscriptions() {
+    const collected = subscriptionApi.collectDue(
+      state.subscriptions,
+      state.items,
+      selectedMonth,
+      storage.todayStamp()
+    );
+    if (collected.due.length === 0) {
+      let message = "Seçili ay için işlenecek vadesi gelmiş üyelik yok.";
+      if (collected.skippedPosted.length > 0) {
+        message = "Vadesi gelen üyelikler bu ay zaten işlenmiş.";
+      } else if (collected.skippedFuture.length > 0) {
+        message = "Seçili ayda henüz vadesi gelmemiş üyelikler var.";
+      }
+      setNodeStatus(subscriptionPostStatus, message);
+      setBanner("Durum: " + message + " " + dataStatusText(), "info");
+      return;
+    }
+
+    if (state.items.length + collected.due.length > storage.MAX_ITEMS) {
+      setNodeStatus(subscriptionPostStatus, "Kayıt sınırına ulaşıldığı için üyelikler işlenemedi.");
+      setBanner("Durum: Kayıt sınırına ulaşıldı.", "warn");
+      return;
+    }
+
+    const nextItems = state.items.slice();
+    let added = 0;
+    for (let i = 0; i < collected.due.length; i += 1) {
+      const item = subscriptionApi.buildExpenseItem(collected.due[i], state.categories);
+      if (!item) {
+        continue;
+      }
+      if (subscriptionApi.findPostedItem(nextItems, item.ruleId, selectedMonth)) {
+        continue;
+      }
+      nextItems.push(item);
+      added += 1;
+    }
+
+    if (added === 0) {
+      setNodeStatus(subscriptionPostStatus, "Üyelik giderleri oluşturulamadı.");
+      setBanner("Durum: Üyelikler işlenemedi.", "warn");
+      return;
+    }
+
+    const normalized = storage.normalizeState(snapshotState({ items: nextItems }));
+    if (normalized.state.items.length !== state.items.length + added) {
+      setNodeStatus(subscriptionPostStatus, "Üyelik giderleri şema doğrulamasından geçmedi.");
+      setBanner("Durum: Üyelikler işlenemedi.", "warn");
+      return;
+    }
+
+    if (!persistSnapshot(normalized.state)) {
+      setNodeStatus(subscriptionPostStatus, "Üyelik giderleri kaydedilemedi.");
+      setBanner("Durum: Üyelikler işlenemedi.", "warn");
+      return;
+    }
+
+    renderStoredSummary();
+    const extra = collected.skippedPosted.length
+      ? " " + collected.skippedPosted.length + " üyelik bu ay zaten kayıtlıydı."
+      : "";
+    setNodeStatus(subscriptionPostStatus, added + " üyelik gider olarak işlendi." + extra);
+    setBanner("Durum: " + added + " üyelik gider olarak işlendi." + extra + " " + dataStatusText(), "info");
+  }
+
   if (form && dateInput) {
     dateInput.value = storage.todayStamp();
     form.addEventListener("submit", handleSubmit);
@@ -1524,6 +2262,68 @@
     monthNextButton.addEventListener("click", function () {
       applySelectedMonth(trendApi.shiftMonthPrefix(selectedMonth, 1), true);
     });
+  }
+
+  if (planMonthSelect) {
+    planMonthSelect.addEventListener("change", function () {
+      applySelectedMonth(planMonthSelect.value, true);
+    });
+  }
+
+  if (planMonthPrevButton) {
+    planMonthPrevButton.addEventListener("click", function () {
+      applySelectedMonth(trendApi.shiftMonthPrefix(selectedMonth, -1), true);
+    });
+  }
+
+  if (planMonthNextButton) {
+    planMonthNextButton.addEventListener("click", function () {
+      applySelectedMonth(trendApi.shiftMonthPrefix(selectedMonth, 1), true);
+    });
+  }
+
+  if (subscriptionForm) {
+    subscriptionForm.addEventListener("submit", handleSubscriptionSubmit);
+  }
+
+  if (incomeRuleForm) {
+    incomeRuleForm.addEventListener("submit", handleIncomeRuleSubmit);
+  }
+
+  if (cancelSubscriptionButton) {
+    cancelSubscriptionButton.addEventListener("click", function () {
+      resetSubscriptionForm();
+      setNodeStatus(subscriptionStatus, "Üyelik düzenlemesi iptal edildi.");
+      setBanner("Durum: Üyelik düzenlemesi iptal edildi. " + dataStatusText(), "info");
+    });
+  }
+
+  if (cancelIncomeRuleButton) {
+    cancelIncomeRuleButton.addEventListener("click", function () {
+      resetIncomeRuleForm();
+      setNodeStatus(incomeRuleStatus, "Gelir kuralı düzenlemesi iptal edildi.");
+      setBanner("Durum: Gelir kuralı düzenlemesi iptal edildi. " + dataStatusText(), "info");
+    });
+  }
+
+  if (subscriptionList) {
+    subscriptionList.addEventListener("click", handleSubscriptionListClick);
+  }
+
+  if (incomeRuleList) {
+    incomeRuleList.addEventListener("click", handleIncomeRuleListClick);
+  }
+
+  if (postSubscriptionsButton) {
+    postSubscriptionsButton.addEventListener("click", handlePostSubscriptions);
+  }
+
+  if (loadSampleIncomeButton) {
+    loadSampleIncomeButton.addEventListener("click", loadSampleData);
+  }
+
+  if (loadSampleSubscriptionButton) {
+    loadSampleSubscriptionButton.addEventListener("click", loadSampleData);
   }
 
   if (filterForm) {
@@ -1690,6 +2490,15 @@
 
   if (resetDataButton) {
     resetDataButton.addEventListener("click", resetAllData);
+  }
+
+  subscriptionApi.fillDaySelect(subscriptionDay, false);
+  subscriptionApi.fillDaySelect(incomeRuleDay, true);
+  if (subscriptionCategory) {
+    subscriptionCategory.value = "Abonelik";
+  }
+  if (incomeRuleCategory) {
+    incomeRuleCategory.value = "Burs";
   }
 
   renderStoredSummary();

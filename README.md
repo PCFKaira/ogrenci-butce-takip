@@ -12,6 +12,8 @@ Yurt ve kampüs yaşamındaki burs, harçlık, yemek, ulaşım ve abonelik harca
 - Gelir/gider ekleme, düzenleme, silme ve kısa süreli geri alma (Undo)
 - Varsayılan ve özel kategori etiketleri
 - Aylık bütçe, kalan bakiye ve günlük güvenli limit
+- Aylık üyelikler: ekleme, düzenleme, silme, aktif/pasif; vadesi gelenleri tek seferlik gider olarak işleme
+- Yatırma gününe göre gelir planı: beklenen/gerçekleşen gelir ve seçili aya göre kalan bakiye
 - Bütçe eşik rozetleri: normal, %80 uyarı, %100 aşım
 - Saf SVG kategori dağılımı ve günlük/aylık harcama trendi
 - Bellek içi arama; tür, kategori ve tarih aralığı filtresi
@@ -43,6 +45,8 @@ Kısayol listesi için `?` tuşuna veya **Kısayollar** düğmesine basın.
 | `js/trend.js` | Saf SVG günlük/aylık trend |
 | `js/filters.js` | Bellek içi arama ve filtre |
 | `js/sample.js` | Yurt/kampüs örnek verisi |
+| `js/subscriptions.js` | Aylık üyelikler ve vade işleme |
+| `js/income-plan.js` | Yatırma gününe göre gelir planı |
 | `js/transfer.js` | JSON/CSV aktarım ve CSV formül koruması |
 | `js/shortcuts.js` | Klavye kısayolları ve odak yönetimi |
 | `PROJE_MAKALESI.md` | Problem, mimari ve kazanımlar |

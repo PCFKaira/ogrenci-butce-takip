@@ -10,7 +10,7 @@ Katmanlar:
 - **Arayüz:** `index.html` ve `styles.css` (koyu/açık tema, ızgara, mobil/masaüstü, yazdırma)
 - **Durum:** `app.js` olayları bağlar; özet, liste, grafik ve filtreleri günceller
 - **Veri:** `js/storage.js` güvenli JSON parse, tip kontrolü ve varsayılan duruma dönüş
-- **Görünüm modülleri:** liste, kategori, özet, SVG grafik/trend, filtre, örnek veri, aktarım, kısayollar
+- **Görünüm modülleri:** liste, kategori, özet, SVG grafik/trend, filtre, örnek veri, üyelikler, gelir planı, aktarım, kısayollar
 
 JSON yedekleme, CSV dışa aktarma ve JSON içe aktarma desteklenir. Bozuk veri uygulamayı çökertmez.
 
@@ -29,6 +29,8 @@ JSON yedekleme, CSV dışa aktarma ve JSON içe aktarma desteklenir. Bozuk veri 
 ## 5. Hedef Kitle ve Kazanımlar
 - **Hedef Kitle:** Yurt ve kampüste yaşayan ön lisans/lisans öğrencileri.
 - **Kazanımlar:** Günlük güvenli harcama limiti hesabı, kategori bazlı görsel dağılım, XSS/CSV güvenlik korumaları ve yedekleme alışkanlığı.
+- **Aylık üyelikler:** Abonelikler eklenir, aktif/pasif yapılır; seçili ayda vadesi gelenler çift kayıt olmadan gider yazılır.
+- **Gelir planı:** KYK gibi yatırma günü kuralları tanımlanır; ay seçimine göre beklenen/gerçekleşen gelir ve kalan bakiye güncellenir.
 
 ## 6. 3 Adımlık Demo
 1. `index.html` dosyasını tarayıcıda açın; boş listede **Örnek veri yükle** ile yurt/kampüs kayıtlarını getirin.

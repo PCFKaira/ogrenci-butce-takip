@@ -9,6 +9,9 @@
   const MAX_CATEGORY = 40;
   const MAX_CATEGORIES = 24;
   const MAX_ID = 64;
+  const MAX_SUBSCRIPTIONS = 40;
+  const MAX_INCOME_RULES = 40;
+  const MAX_RULE_NAME = 80;
   const CATEGORIES = ["Yemek", "Ulaşım", "Barınma", "Eğitim", "Abonelik", "Burs", "Diğer"];
 
   function defaultState() {
@@ -17,7 +20,9 @@
       budget: DEFAULT_BUDGET,
       theme: "dark",
       categories: CATEGORIES.slice(),
-      items: []
+      items: [],
+      subscriptions: [],
+      incomeRules: []
     };
   }
 
@@ -141,7 +146,28 @@
     return { ok: true, name: name, error: null };
   }
 
-  function normalizeCategories(raw, items) {
+  function collectRuleCategories(list, tryAdd, seen) {
+    let recovered = false;
+    if (!Array.isArray(list)) {
+      return recovered;
+    }
+    for (let i = 0; i < list.length; i += 1) {
+      const entry = list[i];
+      if (!entry || typeof entry.category !== "string") {
+        continue;
+      }
+      if (seen[categoryKey(entry.category)]) {
+        continue;
+      }
+      if (!tryAdd(entry.category)) {
+        entry.category = "Diğer";
+        recovered = true;
+      }
+    }
+    return recovered;
+  }
+
+  function normalizeCategories(raw, items, subscriptions, incomeRules) {
     const categories = CATEGORIES.slice();
     const seen = Object.create(null);
     let recovered = false;
@@ -207,6 +233,13 @@
           recovered = true;
         }
       }
+    }
+
+    if (collectRuleCategories(subscriptions, tryAdd, seen)) {
+      recovered = true;
+    }
+    if (collectRuleCategories(incomeRules, tryAdd, seen)) {
+      recovered = true;
     }
 
     return { categories: categories, recovered: recovered };
@@ -294,6 +327,70 @@
   function createItemId() {
     const rand = Math.random().toString(36).slice(2, 8);
     return ("item-" + Date.now().toString(36) + "-" + rand).slice(0, MAX_ID);
+  }
+
+  function createRuleId(prefix) {
+    const rand = Math.random().toString(36).slice(2, 8);
+    const head = typeof prefix === "string" && prefix ? prefix : "rule-";
+    return (head + Date.now().toString(36) + "-" + rand).slice(0, MAX_ID);
+  }
+
+  function pad2(value) {
+    return String(value).padStart(2, "0");
+  }
+
+  function daysInMonthPrefix(prefix) {
+    if (typeof prefix !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(prefix)) {
+      return 31;
+    }
+    const year = Number(prefix.slice(0, 4));
+    const month = Number(prefix.slice(5, 7));
+    return new Date(year, month, 0).getDate();
+  }
+
+  function clampDayToMonth(day, prefix) {
+    const lastDay = daysInMonthPrefix(prefix);
+    const safeDay = Number.isFinite(day) ? Math.trunc(day) : 1;
+    return Math.max(1, Math.min(safeDay, lastDay));
+  }
+
+  function stampForMonthDay(prefix, day, lastDay) {
+    if (typeof prefix !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(prefix)) {
+      return todayStamp();
+    }
+    const resolved = lastDay ? daysInMonthPrefix(prefix) : clampDayToMonth(day, prefix);
+    return prefix + "-" + pad2(resolved);
+  }
+
+  function parseDayOfMonth(raw, allowLast) {
+    if (allowLast && (raw === "last" || raw === "son" || raw === 0 || raw === "0")) {
+      return { day: 31, lastDay: true };
+    }
+    const value = typeof raw === "number" ? raw : typeof raw === "string" ? Number(String(raw).trim()) : NaN;
+    if (!Number.isInteger(value) || value < 1 || value > 31) {
+      return null;
+    }
+    return { day: value, lastDay: false };
+  }
+
+  function parseRuleName(raw) {
+    if (typeof raw !== "string") {
+      return null;
+    }
+    const text = raw.replace(/\s+/g, " ").trim();
+    if (!text || text.length > MAX_RULE_NAME) {
+      return null;
+    }
+    if (/[\u0000-\u001F\u007F<>]/.test(text)) {
+      return null;
+    }
+    return text;
+  }
+
+  function postedSubscriptionId(ruleId, monthPrefix) {
+    const safeRule = asSafeString(typeof ruleId === "string" ? ruleId : "", MAX_ID) || "sub";
+    const safeMonth = typeof monthPrefix === "string" ? monthPrefix.replace(/[^0-9-]/g, "") : "";
+    return ("subpost-" + safeRule + "-" + safeMonth).slice(0, MAX_ID);
   }
 
   function validateItemInput(raw, existingId, allowedCategories) {
@@ -395,7 +492,202 @@
       item.date = raw.date;
     }
 
+    if (raw.source === "subscription") {
+      item.source = "subscription";
+      const ruleId = asSafeString(typeof raw.ruleId === "string" || typeof raw.ruleId === "number" ? String(raw.ruleId) : "", MAX_ID);
+      if (ruleId) {
+        item.ruleId = ruleId;
+      }
+    }
+
     return item;
+  }
+
+  function normalizeSubscription(raw, index) {
+    if (!isPlainObject(raw)) {
+      return null;
+    }
+    const name = parseRuleName(raw.name) || asSafeString(raw.name, MAX_RULE_NAME);
+    if (!name) {
+      return null;
+    }
+    const amount = asFiniteNumber(raw.amount);
+    if (amount === null || amount <= 0 || amount > MAX_AMOUNT) {
+      return null;
+    }
+    const dayInfo = parseDayOfMonth(raw.payDay, false);
+    if (!dayInfo) {
+      return null;
+    }
+    const category = parseCategoryInput(raw.category) || asSafeString(raw.category, MAX_CATEGORY) || "Abonelik";
+    const rawId = typeof raw.id === "string" || typeof raw.id === "number" ? String(raw.id) : "";
+    const id = asSafeString(rawId, MAX_ID) || "sub-" + String(index);
+    return {
+      id: id,
+      name: name,
+      amount: Math.round(amount * 100) / 100,
+      category: category,
+      payDay: dayInfo.day,
+      active: raw.active !== false
+    };
+  }
+
+  function normalizeIncomeRule(raw, index) {
+    if (!isPlainObject(raw)) {
+      return null;
+    }
+    const name = parseRuleName(raw.name) || asSafeString(raw.name, MAX_RULE_NAME);
+    if (!name) {
+      return null;
+    }
+    const amount = asFiniteNumber(raw.amount);
+    if (amount === null || amount <= 0 || amount > MAX_AMOUNT) {
+      return null;
+    }
+    const lastDay = raw.lastDay === true || raw.depositDay === "last" || raw.depositDay === 0 || raw.depositDay === "0";
+    const dayInfo = lastDay ? { day: 31, lastDay: true } : parseDayOfMonth(raw.depositDay, true);
+    if (!dayInfo) {
+      return null;
+    }
+    const category = parseCategoryInput(raw.category) || asSafeString(raw.category, MAX_CATEGORY) || "Burs";
+    const rawId = typeof raw.id === "string" || typeof raw.id === "number" ? String(raw.id) : "";
+    const id = asSafeString(rawId, MAX_ID) || "inc-" + String(index);
+    return {
+      id: id,
+      name: name,
+      amount: Math.round(amount * 100) / 100,
+      category: category,
+      depositDay: dayInfo.lastDay ? 31 : dayInfo.day,
+      lastDay: dayInfo.lastDay === true
+    };
+  }
+
+  function normalizeRuleList(raw, maxCount, normalizeFn) {
+    const list = [];
+    const seenIds = Object.create(null);
+    let recovered = false;
+    let dropped = 0;
+
+    if (raw == null) {
+      return { list: list, recovered: false, dropped: 0 };
+    }
+    if (!Array.isArray(raw)) {
+      return { list: list, recovered: true, dropped: 0 };
+    }
+    if (raw.length > maxCount) {
+      dropped += raw.length - maxCount;
+      recovered = true;
+    }
+    const limit = Math.min(raw.length, maxCount);
+    for (let i = 0; i < limit; i += 1) {
+      const entry = normalizeFn(raw[i], i);
+      if (!entry) {
+        dropped += 1;
+        recovered = true;
+        continue;
+      }
+      if (seenIds[entry.id]) {
+        let suffix = 1;
+        let nextId = (entry.id + "-" + String(suffix)).slice(0, MAX_ID);
+        while (seenIds[nextId]) {
+          suffix += 1;
+          nextId = (entry.id + "-" + String(suffix)).slice(0, MAX_ID);
+        }
+        entry.id = nextId;
+        recovered = true;
+      }
+      seenIds[entry.id] = true;
+      list.push(entry);
+    }
+    return { list: list, recovered: recovered, dropped: dropped };
+  }
+
+  function validateRuleBase(raw, allowedCategories, dayKey, allowLast) {
+    const errors = {};
+    if (!isPlainObject(raw)) {
+      return { ok: false, errors: { form: "Geçersiz form verisi." } };
+    }
+
+    const name = parseRuleName(raw.name);
+    if (!name) {
+      if (typeof raw.name !== "string" || !raw.name.replace(/\s+/g, " ").trim()) {
+        errors.name = "Ad boş olamaz.";
+      } else if (raw.name.replace(/\s+/g, " ").trim().length > MAX_RULE_NAME) {
+        errors.name = "Ad en fazla 80 karakter olabilir.";
+      } else {
+        errors.name = "Adda geçersiz karakter var.";
+      }
+    }
+
+    const amount = parseAmountInput(raw.amount);
+    if (amount === null) {
+      errors.amount = "Tutar 0'dan büyük olmalı ve en fazla iki ondalık içermelidir.";
+    }
+
+    const allowed = Array.isArray(allowedCategories) && allowedCategories.length
+      ? allowedCategories
+      : CATEGORIES;
+    const parsedCategory = parseCategoryInput(raw.category);
+    const category = parsedCategory ? findCategoryName(allowed, parsedCategory) : null;
+    if (!category) {
+      errors.category = "Listeden bir kategori seçin.";
+    }
+
+    const dayInfo = parseDayOfMonth(raw[dayKey], allowLast);
+    if (!dayInfo) {
+      errors[dayKey] = allowLast
+        ? "Yatırma günü 1-31 veya ayın son günü olmalı."
+        : "Ödeme günü 1 ile 31 arasında olmalı.";
+    }
+
+    return {
+      ok: Object.keys(errors).length === 0,
+      errors: errors,
+      name: name,
+      amount: amount,
+      category: category,
+      dayInfo: dayInfo
+    };
+  }
+
+  function validateSubscriptionInput(raw, existingId, allowedCategories) {
+    const base = validateRuleBase(raw, allowedCategories, "payDay", false);
+    if (!base.ok) {
+      return { ok: false, subscription: null, errors: base.errors };
+    }
+    const keptId = asSafeString(typeof existingId === "string" ? existingId : "", MAX_ID);
+    return {
+      ok: true,
+      subscription: {
+        id: keptId || createRuleId("sub-"),
+        name: base.name,
+        amount: base.amount,
+        category: base.category,
+        payDay: base.dayInfo.day,
+        active: raw.active !== false && raw.active !== "false" && raw.active !== 0
+      },
+      errors: {}
+    };
+  }
+
+  function validateIncomeRuleInput(raw, existingId, allowedCategories) {
+    const base = validateRuleBase(raw, allowedCategories, "depositDay", true);
+    if (!base.ok) {
+      return { ok: false, rule: null, errors: base.errors };
+    }
+    const keptId = asSafeString(typeof existingId === "string" ? existingId : "", MAX_ID);
+    return {
+      ok: true,
+      rule: {
+        id: keptId || createRuleId("inc-"),
+        name: base.name,
+        amount: base.amount,
+        category: base.category,
+        depositDay: base.dayInfo.lastDay ? 31 : base.dayInfo.day,
+        lastDay: base.dayInfo.lastDay === true
+      },
+      errors: {}
+    };
   }
 
   function normalizeState(input) {
@@ -454,7 +746,21 @@
       recovered = true;
     }
 
-    const categoryResult = normalizeCategories(input.categories, items);
+    const subscriptionResult = normalizeRuleList(input.subscriptions, MAX_SUBSCRIPTIONS, normalizeSubscription);
+    if (subscriptionResult.recovered) {
+      recovered = true;
+    }
+    const incomeRuleResult = normalizeRuleList(input.incomeRules, MAX_INCOME_RULES, normalizeIncomeRule);
+    if (incomeRuleResult.recovered) {
+      recovered = true;
+    }
+
+    const categoryResult = normalizeCategories(
+      input.categories,
+      items,
+      subscriptionResult.list,
+      incomeRuleResult.list
+    );
     if (categoryResult.recovered) {
       recovered = true;
     }
@@ -469,13 +775,35 @@
       }
     }
 
+    for (let i = 0; i < subscriptionResult.list.length; i += 1) {
+      const canonical = findCategoryName(categoryResult.categories, subscriptionResult.list[i].category);
+      if (canonical) {
+        subscriptionResult.list[i].category = canonical;
+      } else {
+        subscriptionResult.list[i].category = "Diğer";
+        recovered = true;
+      }
+    }
+
+    for (let i = 0; i < incomeRuleResult.list.length; i += 1) {
+      const canonical = findCategoryName(categoryResult.categories, incomeRuleResult.list[i].category);
+      if (canonical) {
+        incomeRuleResult.list[i].category = canonical;
+      } else {
+        incomeRuleResult.list[i].category = "Diğer";
+        recovered = true;
+      }
+    }
+
     return {
       state: {
         version: 1,
         budget: budget,
         theme: theme,
         categories: categoryResult.categories,
-        items: items
+        items: items,
+        subscriptions: subscriptionResult.list,
+        incomeRules: incomeRuleResult.list
       },
       droppedItems: droppedItems,
       recovered: recovered
@@ -543,6 +871,9 @@
     MAX_CATEGORY: MAX_CATEGORY,
     MAX_CATEGORIES: MAX_CATEGORIES,
     MAX_BUDGET: MAX_BUDGET,
+    MAX_SUBSCRIPTIONS: MAX_SUBSCRIPTIONS,
+    MAX_INCOME_RULES: MAX_INCOME_RULES,
+    MAX_RULE_NAME: MAX_RULE_NAME,
     DEFAULT_BUDGET: DEFAULT_BUDGET,
     CATEGORIES: CATEGORIES.slice(),
     defaultState: defaultState,
@@ -551,9 +882,14 @@
     validateItemInput: validateItemInput,
     validateCategoryName: validateCategoryName,
     validateBudgetInput: validateBudgetInput,
+    validateSubscriptionInput: validateSubscriptionInput,
+    validateIncomeRuleInput: validateIncomeRuleInput,
     parseBudgetInput: parseBudgetInput,
     isDefaultCategory: isDefaultCategory,
     todayStamp: todayStamp,
+    daysInMonthPrefix: daysInMonthPrefix,
+    stampForMonthDay: stampForMonthDay,
+    postedSubscriptionId: postedSubscriptionId,
     loadState: loadState,
     saveState: saveState
   };

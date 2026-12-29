@@ -111,6 +111,8 @@
       Object.prototype.hasOwnProperty.call(value, "items") ||
       Object.prototype.hasOwnProperty.call(value, "budget") ||
       Object.prototype.hasOwnProperty.call(value, "categories") ||
+      Object.prototype.hasOwnProperty.call(value, "subscriptions") ||
+      Object.prototype.hasOwnProperty.call(value, "incomeRules") ||
       Object.prototype.hasOwnProperty.call(value, "version")
     );
   }
@@ -149,6 +151,26 @@
         droppedItems: 0,
         recovered: false,
         error: "Yedekteki işlem listesi geçersiz."
+      };
+    }
+
+    if (parsed.value.subscriptions != null && !Array.isArray(parsed.value.subscriptions)) {
+      return {
+        ok: false,
+        state: null,
+        droppedItems: 0,
+        recovered: false,
+        error: "Yedekteki üyelik listesi geçersiz."
+      };
+    }
+
+    if (parsed.value.incomeRules != null && !Array.isArray(parsed.value.incomeRules)) {
+      return {
+        ok: false,
+        state: null,
+        droppedItems: 0,
+        recovered: false,
+        error: "Yedekteki gelir kuralı listesi geçersiz."
       };
     }
 

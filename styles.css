@@ -467,6 +467,105 @@ input[type="file"]:focus-visible,
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.plan-card,
+.subscription-card {
+  min-width: 0;
+  align-content: start;
+}
+
+.plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+
+.plan-head-copy {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.income-kpis {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.upcoming-panel {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rule-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.rule-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--input-bg);
+}
+
+.rule-item[data-active="false"] {
+  opacity: 0.82;
+}
+
+.rule-main {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rule-name {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+}
+
+.rule-meta {
+  display: block;
+  color: var(--muted);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.rule-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rule-actions button {
+  padding: 8px 12px;
+}
+
+.rule-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rule-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
 .card {
   min-width: 0;
   background: var(--panel);
@@ -1119,6 +1218,7 @@ input[type="file"]:focus-visible,
 
 .undo-bar[hidden],
 .tx-list[hidden],
+.rule-list[hidden],
 .empty-state[hidden],
 .category-tags[hidden],
 .chart-panel[hidden],
@@ -1126,6 +1226,8 @@ input[type="file"]:focus-visible,
 .trend-chart-wrap[hidden],
 .shortcut-help[hidden],
 #btn-cancel-edit[hidden],
+#btn-cancel-subscription[hidden],
+#btn-cancel-income-rule[hidden],
 #filter-empty[hidden],
 #category-empty[hidden],
 #err-filter-date[hidden],
@@ -1326,6 +1428,10 @@ body.help-open {
     grid-template-columns: 1fr;
   }
 
+  .income-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .chart-panel {
     grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
   }
@@ -1383,7 +1489,8 @@ body.help-open {
     width: min(1120px, calc(100% - 24px));
   }
 
-  .kpis {
+  .kpis,
+  .income-kpis {
     grid-template-columns: 1fr;
   }
 
@@ -1391,7 +1498,8 @@ body.help-open {
     font-size: 1.3rem;
   }
 
-  .tx-item {
+  .tx-item,
+  .rule-item {
     flex-direction: column;
   }
 
@@ -1400,12 +1508,19 @@ body.help-open {
     justify-items: start;
   }
 
-  .tx-actions {
+  .tx-actions,
+  .rule-actions {
     justify-content: flex-start;
   }
 
+  .rule-form-grid {
+    grid-template-columns: 1fr;
+  }
+
   .category-add-row button,
-  .budget-add-row button {
+  .budget-add-row button,
+  .rule-actions button,
+  .rule-form .form-actions button {
     width: 100%;
   }
 
@@ -1459,7 +1574,8 @@ body.help-open {
 
   .card,
   .budget-form,
-  .budget-threshold {
+  .budget-threshold,
+  .rule-item {
     padding: 12px;
   }
 
@@ -1548,6 +1664,8 @@ body.help-open {
   .sample-panel,
   .transfer-card,
   .tx-actions,
+  .rule-actions,
+  .rule-form,
   .undo-bar,
   .shortcut-help,
   .empty-state-actions,
@@ -1578,7 +1696,10 @@ body.help-open {
   .budget-threshold,
   .tx-item,
   .chart-card,
-  .trend-card {
+  .trend-card,
+  .plan-card,
+  .subscription-card,
+  .rule-item {
     break-inside: avoid;
     box-shadow: none;
   }
