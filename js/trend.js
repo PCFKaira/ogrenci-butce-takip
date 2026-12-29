@@ -20,10 +20,10 @@
   const DAILY_H = 220;
   const MONTHLY_W = 640;
   const MONTHLY_H = 220;
-  const PAD_L = 52;
-  const PAD_R = 12;
-  const PAD_T = 16;
-  const PAD_B = 36;
+  const PAD_L = 78;
+  const PAD_R = 14;
+  const PAD_T = 18;
+  const PAD_B = 42;
 
   function pad2(value) {
     return String(value).padStart(2, "0");
@@ -318,7 +318,7 @@
       svg.appendChild(grid);
 
       const label = svgEl("text");
-      label.setAttribute("x", String(box.x - 8));
+      label.setAttribute("x", String(box.x - 10));
       label.setAttribute("y", String(roundCoord(y + 4)));
       label.setAttribute("text-anchor", "end");
       label.setAttribute("class", "trend-axis-label");

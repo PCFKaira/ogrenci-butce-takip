@@ -1,6 +1,8 @@
 (function () {
   const root = document.documentElement;
   const themeButton = document.getElementById("btn-theme");
+  const printButton = document.getElementById("btn-print");
+  const themeColorMeta = document.querySelector('meta[name="theme-color"]');
   const shortcutsButton = document.getElementById("btn-shortcuts");
   const shortcutHelp = document.getElementById("shortcut-help");
   const shortcutList = document.getElementById("shortcut-list");
@@ -119,7 +121,9 @@
   let listFilters = filterApi.defaultFilters();
   let helpOpen = false;
   let lastFocusedBeforeHelp = null;
+  let filterTimer = 0;
   const UNDO_MS = 8000;
+  const FILTER_DEBOUNCE_MS = 120;
   const filterNodes = {
     query: filterQuery,
     type: filterType,
@@ -543,7 +547,15 @@
     }
   }
 
+  function clearFilterTimer() {
+    if (filterTimer) {
+      window.clearTimeout(filterTimer);
+      filterTimer = 0;
+    }
+  }
+
   function applyListFilters(announce) {
+    clearFilterTimer();
     readListFilters();
     renderTransactionList();
     if (!announce) {
@@ -558,6 +570,7 @@
   }
 
   function clearListFilters() {
+    clearFilterTimer();
     listFilters = filterApi.defaultFilters();
     filterApi.writeFilters(filterNodes, listFilters);
     if (filterCategory) {
@@ -1045,6 +1058,9 @@
     state.theme = next;
     themeButton.textContent = next === "dark" ? "Açık tema" : "Koyu tema";
     themeButton.setAttribute("aria-pressed", next === "light" ? "true" : "false");
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute("content", next === "light" ? "#f4f7fb" : "#0f141c");
+    }
     themeNote = next === "dark" ? "Koyu tema etkin." : "Açık tema etkin.";
 
     if (persist) {
@@ -1517,7 +1533,11 @@
 
   if (filterQuery) {
     filterQuery.addEventListener("input", function () {
-      applyListFilters(false);
+      clearFilterTimer();
+      filterTimer = window.setTimeout(function () {
+        filterTimer = 0;
+        applyListFilters(false);
+      }, FILTER_DEBOUNCE_MS);
     });
   }
 
@@ -1676,4 +1696,11 @@
   themeButton.addEventListener("click", function () {
     applyTheme(root.dataset.theme === "dark" ? "light" : "dark", true);
   });
+
+  if (printButton) {
+    printButton.addEventListener("click", function () {
+      setBanner("Durum: Yazdırma penceresi açıldı. " + dataStatusText(), "info");
+      window.print();
+    });
+  }
 })();
