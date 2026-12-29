@@ -363,6 +363,12 @@
     }
     if (targets.empty) {
       targets.empty.hidden = hasData;
+    }
+    if (targets.emptyText) {
+      targets.emptyText.textContent = hasData
+        ? ""
+        : "Bu ay henüz gider yok. Gider eklediğinizde kategori dağılımı burada görünür.";
+    } else if (targets.empty) {
       targets.empty.textContent = hasData
         ? ""
         : "Bu ay henüz gider yok. Gider eklediğinizde kategori dağılımı burada görünür.";

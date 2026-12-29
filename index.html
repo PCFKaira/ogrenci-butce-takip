@@ -17,12 +17,20 @@
       <p class="muted">Bartın MYO — tarayıcıda çalışan bütçe iskeleti</p>
     </div>
     <div class="actions">
-      <button id="btn-theme" type="button" aria-pressed="false">Açık tema</button>
+      <button
+        id="btn-shortcuts"
+        type="button"
+        class="btn-secondary"
+        aria-expanded="false"
+        aria-controls="shortcut-help"
+        aria-keyshortcuts="?"
+      >Kısayollar</button>
+      <button id="btn-theme" type="button" aria-pressed="false" aria-keyshortcuts="t">Açık tema</button>
     </div>
   </header>
 
-  <main id="icerik" class="container">
-    <p id="status-banner" class="banner" role="status">Durum: Panel hazır. Tema ve ızgara yüklendi.</p>
+  <main id="icerik" class="container" tabindex="-1">
+    <p id="status-banner" class="banner" role="status" aria-live="polite">Durum: Panel hazır. Tema ve ızgara yüklendi.</p>
 
     <section class="budget-summary" aria-labelledby="budget-summary-title">
       <div class="budget-summary-head">
@@ -79,6 +87,7 @@
               autocomplete="off"
               maxlength="16"
               aria-describedby="err-budget"
+              aria-keyshortcuts="b"
             />
             <button type="submit" id="btn-save-budget">Bütçeyi kaydet</button>
           </div>
@@ -118,6 +127,7 @@
               autocomplete="off"
               maxlength="16"
               aria-describedby="err-amount"
+              aria-keyshortcuts="n"
             />
             <p id="err-amount" class="field-error" hidden></p>
           </div>
@@ -165,6 +175,7 @@
         <div class="category-panel">
           <h3 id="category-tags-title">Kategori etiketleri</h3>
           <ul id="category-tags" class="category-tags" aria-labelledby="category-tags-title"></ul>
+          <p id="category-empty" class="empty-state" hidden>Henüz kategori yok. Varsayılan etiketler yüklenince burada görünür.</p>
           <form id="category-form" class="category-form" novalidate>
             <label for="custom-category">Özel kategori ekle</label>
             <div class="category-add-row">
@@ -187,7 +198,12 @@
       <article class="card chart-card" aria-labelledby="chart-title">
         <h2 id="chart-title">Kategori Dağılımı</h2>
         <p id="chart-caption" class="muted">Bu ay giderlerin kategori payı.</p>
-        <p id="chart-empty" class="empty-state">Bu ay henüz gider yok. Gider eklediğinizde kategori dağılımı burada görünür.</p>
+        <div id="chart-empty" class="empty-state" role="status">
+          <p id="chart-empty-text" class="empty-state-text">Bu ay henüz gider yok. Gider eklediğinizde kategori dağılımı burada görünür.</p>
+          <div class="empty-state-actions">
+            <button type="button" id="btn-chart-add">Gider ekle</button>
+          </div>
+        </div>
         <div id="chart-panel" class="chart-panel" hidden>
           <svg
             id="category-chart"
@@ -219,7 +235,12 @@
           <button type="button" id="btn-month-next" class="btn-secondary" aria-label="Sonraki ay">Sonraki</button>
         </div>
       </div>
-      <p id="trend-empty" class="empty-state">Henüz gelir veya gider yok. Kayıt eklediğinizde günlük ve aylık trend burada görünür.</p>
+      <div id="trend-empty" class="empty-state" role="status">
+        <p id="trend-empty-text" class="empty-state-text">Henüz gelir veya gider yok. Kayıt eklediğinizde günlük ve aylık trend burada görünür.</p>
+        <div class="empty-state-actions">
+          <button type="button" id="btn-trend-add">Kayıt ekle</button>
+        </div>
+      </div>
       <div id="trend-panel" class="trend-panel" hidden>
         <div class="trend-block">
           <h3 id="daily-trend-heading">Günlük gider</h3>
@@ -275,6 +296,7 @@
               autocomplete="off"
               placeholder="Not, kategori, tutar"
               aria-describedby="filter-status"
+              aria-keyshortcuts="/"
             />
           </div>
           <div class="field">
@@ -306,16 +328,22 @@
           <button type="button" id="btn-clear-filters" class="btn-secondary">Filtreleri temizle</button>
         </div>
       </form>
-      <div id="empty-state" class="empty-state">
+      <div id="empty-state" class="empty-state" role="status">
         <p id="empty-state-text" class="empty-state-text">Henüz işlem yok. Yurt ve kampüs örnek verisini tek tıkla yükleyebilir veya formu kullanabilirsiniz.</p>
         <div class="empty-state-actions">
           <button type="button" id="btn-load-sample-empty">Örnek veri yükle</button>
+          <button type="button" id="btn-empty-add" class="btn-secondary">İşlem ekle</button>
         </div>
       </div>
-      <p id="filter-empty" class="empty-state" hidden>Filtrelere uyan işlem yok. Filtreleri temizleyerek tüm kayıtları görebilirsiniz.</p>
+      <div id="filter-empty" class="empty-state" role="status" hidden>
+        <p id="filter-empty-text" class="empty-state-text">Filtrelere uyan işlem yok. Filtreleri temizleyerek tüm kayıtları görebilirsiniz.</p>
+        <div class="empty-state-actions">
+          <button type="button" id="btn-clear-filters-empty" class="btn-secondary">Filtreleri temizle</button>
+        </div>
+      </div>
       <div id="undo-bar" class="undo-bar" role="status" hidden>
         <p id="undo-text" class="undo-text"></p>
-        <button type="button" id="btn-undo">Geri al</button>
+        <button type="button" id="btn-undo" aria-keyshortcuts="u">Geri al</button>
       </div>
       <ul id="tx-list" class="tx-list" aria-label="İşlem listesi" hidden></ul>
     </section>
@@ -346,6 +374,26 @@
     </section>
   </main>
 
+  <div
+    id="shortcut-help"
+    class="shortcut-help"
+    hidden
+    tabindex="-1"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="shortcut-help-title"
+    aria-describedby="shortcut-help-desc"
+  >
+    <div class="shortcut-help-panel">
+      <h2 id="shortcut-help-title">Klavye kısayolları</h2>
+      <p id="shortcut-help-desc" class="muted">Yazı alanındayken harf kısayolları çalışmaz. Esc yardımı kapatır.</p>
+      <div class="shortcut-help-actions">
+        <button type="button" id="btn-close-shortcuts">Kapat</button>
+      </div>
+      <ul id="shortcut-list" class="shortcut-list"></ul>
+    </div>
+  </div>
+
   <script src="js/storage.js"></script>
   <script src="js/categories.js"></script>
   <script src="js/list.js"></script>
@@ -355,6 +403,7 @@
   <script src="js/filters.js"></script>
   <script src="js/sample.js"></script>
   <script src="js/transfer.js"></script>
+  <script src="js/shortcuts.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

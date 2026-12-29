@@ -108,6 +108,15 @@ body {
   top: 12px;
 }
 
+#icerik:focus {
+  outline: none;
+}
+
+#icerik:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+}
+
 .topbar {
   display: flex;
   justify-content: space-between;
@@ -192,7 +201,14 @@ button:focus-visible,
 .skip-link:focus-visible,
 input:focus-visible,
 select:focus-visible,
-input[type="file"]:focus-visible {
+textarea:focus-visible,
+input[type="file"]:focus-visible,
+.choice:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.choice input:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
@@ -1056,11 +1072,86 @@ input[type="file"]:focus-visible {
 .chart-panel[hidden],
 .trend-panel[hidden],
 .trend-chart-wrap[hidden],
+.shortcut-help[hidden],
 #btn-cancel-edit[hidden],
 #filter-empty[hidden],
+#category-empty[hidden],
 #err-filter-date[hidden],
 #err-import[hidden] {
   display: none;
+}
+
+.shortcut-help {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(8, 12, 18, 0.62);
+}
+
+.shortcut-help-panel {
+  width: min(480px, 100%);
+  max-height: min(80vh, 640px);
+  overflow: auto;
+  min-width: 0;
+  padding: 18px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  display: grid;
+  gap: 12px;
+}
+
+.shortcut-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.shortcut-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.shortcut-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.2rem;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.shortcut-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
+.shortcut-help-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+body.help-open {
+  overflow: hidden;
 }
 
 .undo-bar {
@@ -1246,7 +1337,8 @@ input[type="file"]:focus-visible {
   .sample-actions button,
   .empty-state-actions button,
   .transfer-actions button,
-  .transfer-reset button {
+  .transfer-reset button,
+  .shortcut-help-actions button {
     width: 100%;
   }
 }

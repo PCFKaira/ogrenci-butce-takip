@@ -601,6 +601,12 @@
 
     if (targets.empty) {
       targets.empty.hidden = hasData;
+    }
+    if (targets.emptyText) {
+      targets.emptyText.textContent = hasData
+        ? ""
+        : "Henüz gelir veya gider yok. Kayıt eklediğinizde günlük ve aylık trend burada görünür.";
+    } else if (targets.empty) {
       targets.empty.textContent = hasData
         ? ""
         : "Henüz gelir veya gider yok. Kayıt eklediğinizde günlük ve aylık trend burada görünür.";

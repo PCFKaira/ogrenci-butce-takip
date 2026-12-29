@@ -37,7 +37,7 @@
     }
   }
 
-  function renderTags(container, categories) {
+  function renderTags(container, categories, emptyNode) {
     if (!container) {
       return;
     }
@@ -73,6 +73,12 @@
 
     container.appendChild(fragment);
     container.hidden = list.length === 0;
+    if (emptyNode) {
+      emptyNode.hidden = list.length !== 0;
+      emptyNode.textContent = list.length === 0
+        ? "Henüz kategori yok. Varsayılan etiketler yüklenince burada görünür."
+        : "";
+    }
   }
 
   global.BudgetCategories = {

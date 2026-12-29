@@ -1,9 +1,14 @@
 (function () {
   const root = document.documentElement;
   const themeButton = document.getElementById("btn-theme");
+  const shortcutsButton = document.getElementById("btn-shortcuts");
+  const shortcutHelp = document.getElementById("shortcut-help");
+  const shortcutList = document.getElementById("shortcut-list");
+  const closeShortcutsButton = document.getElementById("btn-close-shortcuts");
   const statusBanner = document.getElementById("status-banner");
   const emptyState = document.getElementById("empty-state");
   const emptyStateText = document.getElementById("empty-state-text");
+  const emptyAddButton = document.getElementById("btn-empty-add");
   const sampleStatus = document.getElementById("sample-status");
   const loadSampleButton = document.getElementById("btn-load-sample");
   const loadSampleEmptyButton = document.getElementById("btn-load-sample-empty");
@@ -45,14 +50,19 @@
   const customCategoryError = document.getElementById("err-custom-category");
   const categoryStatus = document.getElementById("category-status");
   const categoryTags = document.getElementById("category-tags");
+  const categoryEmpty = document.getElementById("category-empty");
   const chartCaption = document.getElementById("chart-caption");
   const chartEmpty = document.getElementById("chart-empty");
+  const chartEmptyText = document.getElementById("chart-empty-text");
+  const chartAddButton = document.getElementById("btn-chart-add");
   const chartPanel = document.getElementById("chart-panel");
   const chartSvg = document.getElementById("category-chart");
   const chartLegend = document.getElementById("chart-legend");
   const chartDesc = document.getElementById("chart-desc");
   const trendCaption = document.getElementById("trend-caption");
   const trendEmpty = document.getElementById("trend-empty");
+  const trendEmptyText = document.getElementById("trend-empty-text");
+  const trendAddButton = document.getElementById("btn-trend-add");
   const trendPanel = document.getElementById("trend-panel");
   const dailyTrendEmpty = document.getElementById("daily-trend-empty");
   const dailyTrendWrap = document.getElementById("daily-trend-wrap");
@@ -72,7 +82,9 @@
   const filterStatus = document.getElementById("filter-status");
   const filterDateError = document.getElementById("err-filter-date");
   const filterEmpty = document.getElementById("filter-empty");
+  const filterEmptyText = document.getElementById("filter-empty-text");
   const clearFiltersButton = document.getElementById("btn-clear-filters");
+  const clearFiltersEmptyButton = document.getElementById("btn-clear-filters-empty");
   const transferStatus = document.getElementById("transfer-status");
   const exportJsonButton = document.getElementById("btn-export-json");
   const exportCsvButton = document.getElementById("btn-export-csv");
@@ -88,8 +100,9 @@
   const filterApi = window.BudgetFilters;
   const sampleApi = window.BudgetSample;
   const transferApi = window.BudgetTransfer;
+  const shortcutsApi = window.BudgetShortcuts;
 
-  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi || !chartApi || !trendApi || !filterApi || !sampleApi || !transferApi) {
+  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi || !chartApi || !trendApi || !filterApi || !sampleApi || !transferApi || !shortcutsApi) {
     return;
   }
 
@@ -104,6 +117,8 @@
   let undoTimer = 0;
   let selectedMonth = trendApi.currentMonthPrefix();
   let listFilters = filterApi.defaultFilters();
+  let helpOpen = false;
+  let lastFocusedBeforeHelp = null;
   const UNDO_MS = 8000;
   const filterNodes = {
     query: filterQuery,
@@ -142,6 +157,127 @@
     }
   }
 
+  function focusNode(node, scroll) {
+    return shortcutsApi.focusElement(node, { scroll: scroll === true });
+  }
+
+  function setPageInert(inert) {
+    const regions = [
+      document.querySelector(".skip-link"),
+      document.querySelector(".topbar"),
+      document.getElementById("icerik")
+    ];
+    for (let i = 0; i < regions.length; i += 1) {
+      const region = regions[i];
+      if (!region) {
+        continue;
+      }
+      if (inert) {
+        region.setAttribute("inert", "");
+        region.setAttribute("aria-hidden", "true");
+      } else {
+        region.removeAttribute("inert");
+        region.removeAttribute("aria-hidden");
+      }
+    }
+  }
+
+  function findItemActionButton(id, action) {
+    if (!txList || typeof id !== "string" || !id) {
+      return null;
+    }
+    const rows = txList.querySelectorAll(".tx-item");
+    for (let i = 0; i < rows.length; i += 1) {
+      if (rows[i].dataset.id === id) {
+        return rows[i].querySelector('button[data-action="' + action + '"]');
+      }
+    }
+    return null;
+  }
+
+  function restoreSafeFocus() {
+    if (pendingUndo && undoButton && !undoBar.hidden) {
+      focusNode(undoButton);
+      return;
+    }
+    if (state.items.length === 0 && loadSampleEmptyButton && !emptyState.hidden) {
+      focusNode(loadSampleEmptyButton);
+      return;
+    }
+    if (filterEmpty && !filterEmpty.hidden && clearFiltersEmptyButton) {
+      focusNode(clearFiltersEmptyButton);
+      return;
+    }
+    const firstEdit = txList ? txList.querySelector('button[data-action="edit"]') : null;
+    if (firstEdit) {
+      focusNode(firstEdit);
+      return;
+    }
+    if (amountInput) {
+      focusNode(amountInput);
+    }
+  }
+
+  function focusTransactionForm() {
+    if (editingId) {
+      setBanner("Durum: Düzenleme sürüyor. Formdaki tutar alanına geçildi.", "info");
+    } else {
+      setBanner("Durum: Yeni işlem formu hazır. " + dataStatusText(), "info");
+    }
+    focusNode(amountInput, true);
+  }
+
+  function openShortcutHelp() {
+    if (!shortcutHelp || helpOpen) {
+      return;
+    }
+    lastFocusedBeforeHelp = document.activeElement;
+    helpOpen = true;
+    shortcutHelp.hidden = false;
+    document.body.classList.add("help-open");
+    if (shortcutsButton) {
+      shortcutsButton.setAttribute("aria-expanded", "true");
+    }
+    shortcutsApi.renderShortcutList(shortcutList);
+    setBanner("Durum: Klavye kısayolları açık. Kapatmak için Esc kullanın.", "info");
+    setPageInert(true);
+    const panel = shortcutHelp.querySelector(".shortcut-help-panel");
+    if (panel) {
+      panel.scrollTop = 0;
+    }
+    focusNode(closeShortcutsButton || shortcutHelp, false);
+  }
+
+  function closeShortcutHelp() {
+    if (!shortcutHelp || !helpOpen) {
+      return false;
+    }
+    helpOpen = false;
+    shortcutHelp.hidden = true;
+    document.body.classList.remove("help-open");
+    if (shortcutsButton) {
+      shortcutsButton.setAttribute("aria-expanded", "false");
+    }
+    setPageInert(false);
+    const restore = lastFocusedBeforeHelp;
+    lastFocusedBeforeHelp = null;
+    if (restore && typeof restore.focus === "function" && document.contains(restore)) {
+      focusNode(restore);
+    } else if (shortcutsButton) {
+      focusNode(shortcutsButton);
+    }
+    setBanner("Durum: Kısayol yardımı kapatıldı. " + dataStatusText(), "info");
+    return true;
+  }
+
+  function toggleShortcutHelp() {
+    if (helpOpen) {
+      closeShortcutHelp();
+      return;
+    }
+    openShortcutHelp();
+  }
+
   function snapshotState(overrides) {
     const next = {
       version: 1,
@@ -174,7 +310,7 @@
   function renderCategories(selected) {
     const selectedName = typeof selected === "string" && selected ? selected : currentCategoryValue();
     categoryApi.renderSelect(categoryInput, state.categories, selectedName);
-    categoryApi.renderTags(categoryTags, state.categories);
+    categoryApi.renderTags(categoryTags, state.categories, categoryEmpty);
     const nextCategory = filterApi.renderCategoryOptions(
       filterCategory,
       state.categories,
@@ -296,6 +432,7 @@
       {
         caption: chartCaption,
         empty: chartEmpty,
+        emptyText: chartEmptyText,
         panel: chartPanel,
         svg: chartSvg,
         legend: chartLegend,
@@ -310,6 +447,7 @@
       {
         caption: trendCaption,
         empty: trendEmpty,
+        emptyText: trendEmptyText,
         panel: trendPanel,
         dailyEmpty: dailyTrendEmpty,
         dailyWrap: dailyTrendWrap,
@@ -395,11 +533,13 @@
     if (filterEmpty) {
       const noMatch = result.shown === 0;
       filterEmpty.hidden = !noMatch;
-      filterEmpty.textContent = noMatch
-        ? result.rangeError
-          ? "Tarih aralığını düzeltin. Başlangıç, bitişten sonra olamaz."
-          : "Filtrelere uyan işlem yok. Filtreleri temizleyerek tüm kayıtları görebilirsiniz."
-        : "";
+      if (filterEmptyText) {
+        filterEmptyText.textContent = noMatch
+          ? result.rangeError
+            ? "Tarih aralığını düzeltin. Başlangıç, bitişten sonra olamaz."
+            : "Filtrelere uyan işlem yok. Filtreleri temizleyerek tüm kayıtları görebilirsiniz."
+          : "";
+      }
     }
   }
 
@@ -440,6 +580,23 @@
       }
     }
     return -1;
+  }
+
+  function cancelEditMode(announce) {
+    const previousId = editingId;
+    setEditMode(null);
+    if (announce) {
+      setFormStatus("Düzenleme iptal edildi.");
+      setBanner("Durum: Düzenleme iptal edildi. " + dataStatusText(), "info");
+    }
+    const editBtn = findItemActionButton(previousId, "edit");
+    if (editBtn) {
+      focusNode(editBtn);
+      return;
+    }
+    if (amountInput) {
+      focusNode(amountInput);
+    }
   }
 
   function setEditMode(item) {
@@ -492,6 +649,7 @@
   }
 
   function hideUndoBar() {
+    const hadFocus = Boolean(undoBar && undoBar.contains(document.activeElement));
     clearUndoTimer();
     pendingUndo = null;
     if (undoBar) {
@@ -499,6 +657,9 @@
     }
     if (undoText) {
       undoText.textContent = "";
+    }
+    if (hadFocus) {
+      restoreSafeFocus();
     }
   }
 
@@ -1207,8 +1368,8 @@
         }
       }
       const editBtn = restoredRow ? restoredRow.querySelector('button[data-action="edit"]') : null;
-      if (editBtn && typeof editBtn.focus === "function") {
-        editBtn.focus();
+      if (editBtn) {
+        focusNode(editBtn);
       }
     }
   }
@@ -1317,9 +1478,7 @@
 
   if (cancelEditButton) {
     cancelEditButton.addEventListener("click", function () {
-      setEditMode(null);
-      setFormStatus("Düzenleme iptal edildi.");
-      setBanner("Durum: Düzenleme iptal edildi. " + dataStatusText(), "info");
+      cancelEditMode(true);
     });
   }
 
@@ -1389,6 +1548,99 @@
   if (clearFiltersButton) {
     clearFiltersButton.addEventListener("click", clearListFilters);
   }
+
+  if (clearFiltersEmptyButton) {
+    clearFiltersEmptyButton.addEventListener("click", clearListFilters);
+  }
+
+  if (emptyAddButton) {
+    emptyAddButton.addEventListener("click", focusTransactionForm);
+  }
+
+  if (chartAddButton) {
+    chartAddButton.addEventListener("click", focusTransactionForm);
+  }
+
+  if (trendAddButton) {
+    trendAddButton.addEventListener("click", focusTransactionForm);
+  }
+
+  if (shortcutsButton) {
+    shortcutsButton.addEventListener("click", toggleShortcutHelp);
+  }
+
+  if (closeShortcutsButton) {
+    closeShortcutsButton.addEventListener("click", function () {
+      closeShortcutHelp();
+    });
+  }
+
+  if (shortcutHelp) {
+    shortcutHelp.addEventListener("click", function (event) {
+      if (event.target === shortcutHelp) {
+        closeShortcutHelp();
+      }
+    });
+  }
+
+  shortcutsApi.renderShortcutList(shortcutList);
+  shortcutsApi.bind({
+    isHelpOpen: function () {
+      return helpOpen;
+    },
+    getHelpRoot: function () {
+      return shortcutHelp;
+    },
+    onShortcut: function (action) {
+      if (action === "help") {
+        toggleShortcutHelp();
+        return true;
+      }
+      if (action === "escape") {
+        if (helpOpen) {
+          closeShortcutHelp();
+          return true;
+        }
+        if (editingId) {
+          cancelEditMode(true);
+          return true;
+        }
+        return false;
+      }
+      if (action === "new") {
+        focusTransactionForm();
+        return true;
+      }
+      if (action === "search") {
+        setBanner("Durum: Arama kutusuna geçildi. " + dataStatusText(), "info");
+        focusNode(filterQuery, true);
+        return true;
+      }
+      if (action === "budget") {
+        setBanner("Durum: Aylık bütçe alanına geçildi. " + dataStatusText(), "info");
+        focusNode(budgetInput, true);
+        return true;
+      }
+      if (action === "filters") {
+        setBanner("Durum: İşlem filtrelerine geçildi. " + dataStatusText(), "info");
+        focusNode(filterQuery, true);
+        return true;
+      }
+      if (action === "theme") {
+        applyTheme(root.dataset.theme === "dark" ? "light" : "dark", true);
+        return true;
+      }
+      if (action === "undo") {
+        if (!pendingUndo) {
+          setBanner("Durum: Geri alınacak işlem yok. " + dataStatusText(), "info");
+          return true;
+        }
+        handleUndo();
+        return true;
+      }
+      return false;
+    }
+  });
 
   if (loadSampleButton) {
     loadSampleButton.addEventListener("click", loadSampleData);
