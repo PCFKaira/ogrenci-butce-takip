@@ -3,4 +3,59 @@
 - **Öğrenci:** Mehmet Kayra Erdoğan (GitHub: PCFKaira)
 - **Kurum:** Bartın Üniversitesi — Bartın Meslek Yüksekokulu, Elektronik ve Otomasyon Bölümü
 - **Teknoloji:** HTML5, CSS3 (Custom Properties, Grid/Flexbox), Vanilla JS (ES2022+), `localStorage` (0 dış bağımlılık)
-- **Demo Açılışı:** `index.html` dosyasını tarayıcıda açın.
+- **Demo açılışı:** `index.html` dosyasını tarayıcıda açın. Kurulum, sunucu veya API anahtarı gerekmez.
+
+Yurt ve kampüs yaşamındaki burs, harçlık, yemek, ulaşım ve abonelik harcamalarını tarayıcıda yerel olarak takip eden tek sayfalık paneldir. Veriler `localStorage` üzerinde şema doğrulamalı JSON olarak saklanır.
+
+## Özellikler
+
+- Gelir/gider ekleme, düzenleme, silme ve kısa süreli geri alma (Undo)
+- Varsayılan ve özel kategori etiketleri
+- Aylık bütçe, kalan bakiye ve günlük güvenli limit
+- Bütçe eşik rozetleri: normal, %80 uyarı, %100 aşım
+- Saf SVG kategori dağılımı ve günlük/aylık harcama trendi
+- Bellek içi arama; tür, kategori ve tarih aralığı filtresi
+- Tek tıkla yurt/kampüs örnek verisi yükleme ve temizleme
+- JSON yedekleme, CSV dışa aktarma, JSON içe aktarma ve güvenli sıfırlama
+- Koyu/açık tema, klavye kısayolları, yazdırma özeti
+- 375px mobil ve 1280px+ masaüstü düzen
+
+## 3 adımlık demo rehberi
+
+1. **Paneli açın.** `index.html` dosyasını tarayıcıda açın. Liste boşsa “Örnek veri yükle” ile yurt/kampüs kayıtlarını tek tıkla getirin. Aylık bütçe, kalan bakiye, günlük limit ve durum rozeti üstte görünür.
+2. **Kayıt ekleyin veya süzün.** Tutar girip gider/gelir kaydedin. `/` ile arama kutusuna geçin; tür, kategori veya tarih aralığıyla listeyi süzün. Yanlış silmede 8 saniye içinde **Geri al** (`u`) kullanın.
+3. **Özeti inceleyip yedek alın.** Kategori dağılımı ve harcama trendini kontrol edin. `t` ile temayı değiştirin. **JSON dışa aktar** veya **CSV dışa aktar** ile yedek alın; gerekirse JSON yedekten geri yükleyin.
+
+Kısayol listesi için `?` tuşuna veya **Kısayollar** düğmesine basın.
+
+## Dosya yapısı
+
+| Dosya | Görev |
+| :--- | :--- |
+| `index.html` | Panel yapısı ve erişilebilir formlar |
+| `styles.css` | Koyu/açık tema, ızgara, mobil/masaüstü ve yazdırma |
+| `app.js` | Olay bağlama, durum ve ekran güncellemesi |
+| `js/storage.js` | `localStorage` okuma/yazma ve şema doğrulama |
+| `js/list.js` | İşlem listesi (`DocumentFragment`, `textContent`) |
+| `js/categories.js` | Kategori seçimi ve etiketler |
+| `js/summary.js` | KPI, günlük limit ve eşik rozetleri |
+| `js/chart.js` | Saf SVG kategori dağılımı |
+| `js/trend.js` | Saf SVG günlük/aylık trend |
+| `js/filters.js` | Bellek içi arama ve filtre |
+| `js/sample.js` | Yurt/kampüs örnek verisi |
+| `js/transfer.js` | JSON/CSV aktarım ve CSV formül koruması |
+| `js/shortcuts.js` | Klavye kısayolları ve odak yönetimi |
+| `PROJE_MAKALESI.md` | Problem, mimari ve kazanımlar |
+
+## Güvenlik notları
+
+- Kullanıcı metinleri DOM’a `textContent` ile yazılır.
+- Bozuk `localStorage` veya JSON içe aktarma uygulamayı çökertmez; geçersiz kayıtlar ayıklanır.
+- CSV dışa aktarmada `=`, `+`, `-`, `@` ile başlayan hücreler tırnaklanır ve önüne tek tırnak eklenir.
+- Repoda API anahtarı, token veya `secrets` dosyası yoktur.
+
+## Smoke test
+
+1. `index.html` dosyasını tarayıcıda açın.
+2. Geliştirici konsolunda hata olmadığını doğrulayın.
+3. Örnek veri yükleyin; özet, grafik, liste ve tema değişiminin çalıştığını kontrol edin.

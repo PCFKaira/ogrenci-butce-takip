@@ -1,16 +1,38 @@
 # Öğrenci Bütçe ve Harcama Takip Paneli — Proje Makalesi
 
 ## 1. Problem Tanımı
-Üniversite öğrencileri (özellikle yurt ve kampüs yaşamında) aylık burs, harçlık, yemek, ulaşım ve dijital abonelikleri dağınık notlarda takip ettiği için ay sonunu görmekte zorlanmaktadır.
+Üniversite öğrencileri (özellikle yurt ve kampüs yaşamında) aylık burs, harçlık, yemek, ulaşım ve dijital abonelikleri dağınık notlarda takip ettiği için ay sonunu görmekte zorlanmaktadır. Harici hesap, sunucu veya kurulum istemeyen, tarayıcıda çalışan sade bir panele ihtiyaç vardır.
 
 ## 2. Çözüm Mimarisi
-Sunucu, veritabanı veya harici API anahtarı gerektirmeyen, HTML5 + CSS3 + Vanilla JS tabanlı tek sayfa web uygulaması. Veriler `localStorage` üzerinde şema doğrulamalı JSON olarak saklanır; JSON/CSV dışa aktarma ve içe aktarma desteklenir.
+Sunucu, veritabanı veya harici API anahtarı gerektirmeyen, HTML5 + CSS3 + Vanilla JS tabanlı tek sayfa web uygulaması. Veriler `localStorage` üzerinde şema doğrulamalı JSON olarak saklanır.
+
+Katmanlar:
+- **Arayüz:** `index.html` ve `styles.css` (koyu/açık tema, ızgara, mobil/masaüstü, yazdırma)
+- **Durum:** `app.js` olayları bağlar; özet, liste, grafik ve filtreleri günceller
+- **Veri:** `js/storage.js` güvenli JSON parse, tip kontrolü ve varsayılan duruma dönüş
+- **Görünüm modülleri:** liste, kategori, özet, SVG grafik/trend, filtre, örnek veri, aktarım, kısayollar
+
+JSON yedekleme, CSV dışa aktarma ve JSON içe aktarma desteklenir. Bozuk veri uygulamayı çökertmez.
 
 ## 3. Teknolojiler ve Sürümler
 - HTML5, CSS3 (CSS Variables, Grid/Flexbox)
 - Vanilla JavaScript (ES2022+)
-- Tarayıcı `localStorage` ve Blob/File API
+- Tarayıcı `localStorage`, Blob/File API ve saf SVG
+- Dış grafik veya UI kütüphanesi yoktur
 
-## 4. Hedef Kitle ve Kazanımlar
+## 4. Dört İlke
+- **Güvenlik:** Kullanıcı girdileri `textContent` ile yazılır; JSON şema doğrulanır; CSV formül enjeksiyonu tırnak + tek tırnak ile etkisizleştirilir.
+- **Performans:** Liste ve etiket güncellemeleri `DocumentFragment` kullanır; arama bellek içi ve kısa gecikmelidir; grafikler saf SVG’dir.
+- **UX:** Boş durumda örnek veri yükleme, silmede Undo, %80 uyarı ve %100 aşım rozetleri vardır.
+- **Tasarım:** Tema değişkenleri, kontrast, `focus-visible` odak halkası; 375px ve 1280px+ görünümlerde taşmasız düzen.
+
+## 5. Hedef Kitle ve Kazanımlar
 - **Hedef Kitle:** Yurt ve kampüste yaşayan ön lisans/lisans öğrencileri.
 - **Kazanımlar:** Günlük güvenli harcama limiti hesabı, kategori bazlı görsel dağılım, XSS/CSV güvenlik korumaları ve yedekleme alışkanlığı.
+
+## 6. 3 Adımlık Demo
+1. `index.html` dosyasını tarayıcıda açın; boş listede **Örnek veri yükle** ile yurt/kampüs kayıtlarını getirin.
+2. Gelir veya gider ekleyin; arama ve filtrelerle listeyi süzün; silinen kaydı **Geri al** ile kurtarın.
+3. Kategori dağılımı, harcama trendi ve bütçe rozetini inceleyin; JSON veya CSV yedek alın.
+
+Ayrıntılı çalıştırma notları `README.md` içindedir.
