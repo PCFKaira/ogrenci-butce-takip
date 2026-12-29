@@ -135,6 +135,43 @@
   const saveSubscriptionButton = document.getElementById("btn-save-subscription");
   const cancelSubscriptionButton = document.getElementById("btn-cancel-subscription");
   const loadSampleSubscriptionButton = document.getElementById("btn-load-sample-subscription");
+  const payMethodFieldset = document.getElementById("pay-method-fieldset");
+  const creditCardForm = document.getElementById("credit-card-form");
+  const cardNameInput = document.getElementById("card-name");
+  const cardLimitInput = document.getElementById("card-limit");
+  const cardStatementDay = document.getElementById("card-statement-day");
+  const cardDueDay = document.getElementById("card-due-day");
+  const creditCardStatus = document.getElementById("credit-card-status");
+  const creditCardName = document.getElementById("credit-card-name");
+  const creditCardDetail = document.getElementById("credit-card-detail");
+  const kpiCardLimit = document.getElementById("kpi-card-limit");
+  const kpiCardUsed = document.getElementById("kpi-card-used");
+  const kpiCardAvailable = document.getElementById("kpi-card-available");
+  const kpiCardDebt = document.getElementById("kpi-card-debt");
+  const kpiCardUsedCard = document.getElementById("kpi-card-used-card");
+  const kpiCardAvailableCard = document.getElementById("kpi-card-available-card");
+  const kpiCardDebtCard = document.getElementById("kpi-card-debt-card");
+  const cardThreshold = document.getElementById("card-threshold");
+  const cardBadge = document.getElementById("card-badge");
+  const cardUsage = document.getElementById("card-usage");
+  const cardMeter = document.getElementById("card-meter");
+  const cardMeterFill = document.getElementById("card-meter-fill");
+  const cardAlert = document.getElementById("card-alert");
+  const statementCaption = document.getElementById("statement-caption");
+  const statementEmpty = document.getElementById("statement-empty");
+  const statementEmptyText = document.getElementById("statement-empty-text");
+  const statementList = document.getElementById("statement-list");
+  const statementPeriodSelect = document.getElementById("statement-period-select");
+  const statementPrevButton = document.getElementById("btn-statement-prev");
+  const statementNextButton = document.getElementById("btn-statement-next");
+  const loadSampleCardButton = document.getElementById("btn-load-sample-card");
+  const cardAddButton = document.getElementById("btn-card-add");
+  const cardPayForm = document.getElementById("card-pay-form");
+  const cardPayAmount = document.getElementById("card-pay-amount");
+  const cardPayDate = document.getElementById("card-pay-date");
+  const cardPayBudget = document.getElementById("card-pay-budget");
+  const cardPayStatus = document.getElementById("card-pay-status");
+  const cardPayFullButton = document.getElementById("btn-card-pay-full");
   const storage = window.BudgetStorage;
   const listApi = window.BudgetList;
   const categoryApi = window.BudgetCategories;
@@ -145,10 +182,11 @@
   const sampleApi = window.BudgetSample;
   const subscriptionApi = window.BudgetSubscriptions;
   const incomePlanApi = window.BudgetIncomePlan;
+  const creditCardApi = window.BudgetCreditCard;
   const transferApi = window.BudgetTransfer;
   const shortcutsApi = window.BudgetShortcuts;
 
-  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi || !chartApi || !trendApi || !filterApi || !sampleApi || !subscriptionApi || !incomePlanApi || !transferApi || !shortcutsApi) {
+  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi || !chartApi || !trendApi || !filterApi || !sampleApi || !subscriptionApi || !incomePlanApi || !creditCardApi || !transferApi || !shortcutsApi) {
     return;
   }
 
@@ -163,10 +201,21 @@
   if (!Array.isArray(state.incomeRules)) {
     state.incomeRules = [];
   }
+  if (!state.creditCard || typeof state.creditCard !== "object") {
+    state.creditCard = storage.defaultCreditCard();
+  }
+  if (!Array.isArray(state.cardItems)) {
+    state.cardItems = [];
+  }
+  if (!Array.isArray(state.cardPayments)) {
+    state.cardPayments = [];
+  }
   let themeNote = "";
   let editingId = null;
+  let editingCardId = null;
   let editingSubscriptionId = null;
   let editingIncomeRuleId = null;
+  let selectedStatementPeriod = "";
   let pendingUndo = null;
   let undoTimer = 0;
   let selectedMonth = trendApi.currentMonthPrefix();
@@ -188,13 +237,34 @@
     amount: document.getElementById("err-amount"),
     category: document.getElementById("err-category"),
     note: document.getElementById("err-note"),
-    date: document.getElementById("err-date")
+    date: document.getElementById("err-date"),
+    paymentMethod: document.getElementById("err-payment-method")
   };
   const fieldInputs = {
     amount: amountInput,
     category: categoryInput,
     note: noteInput,
     date: dateInput
+  };
+  const cardFormErrors = {
+    name: document.getElementById("err-card-name"),
+    limit: document.getElementById("err-card-limit"),
+    statementDay: document.getElementById("err-card-statement-day"),
+    dueDay: document.getElementById("err-card-due-day")
+  };
+  const cardFormInputs = {
+    name: cardNameInput,
+    limit: cardLimitInput,
+    statementDay: cardStatementDay,
+    dueDay: cardDueDay
+  };
+  const cardPayErrors = {
+    amount: document.getElementById("err-card-pay-amount"),
+    date: document.getElementById("err-card-pay-date")
+  };
+  const cardPayInputs = {
+    amount: cardPayAmount,
+    date: cardPayDate
   };
 
   function formatMoney(value) {
@@ -342,7 +412,10 @@
       categories: state.categories,
       items: state.items,
       subscriptions: state.subscriptions,
-      incomeRules: state.incomeRules
+      incomeRules: state.incomeRules,
+      creditCard: state.creditCard,
+      cardItems: state.cardItems,
+      cardPayments: state.cardPayments
     };
     if (overrides && typeof overrides === "object") {
       if (Object.prototype.hasOwnProperty.call(overrides, "budget")) {
@@ -362,6 +435,15 @@
       }
       if (Object.prototype.hasOwnProperty.call(overrides, "incomeRules")) {
         next.incomeRules = overrides.incomeRules;
+      }
+      if (Object.prototype.hasOwnProperty.call(overrides, "creditCard")) {
+        next.creditCard = overrides.creditCard;
+      }
+      if (Object.prototype.hasOwnProperty.call(overrides, "cardItems")) {
+        next.cardItems = overrides.cardItems;
+      }
+      if (Object.prototype.hasOwnProperty.call(overrides, "cardPayments")) {
+        next.cardPayments = overrides.cardPayments;
       }
     }
     return next;
@@ -500,6 +582,7 @@
     renderCategoryChart();
     renderSpendingTrend();
     renderPlanPanels();
+    renderCreditCardPanel();
   }
 
   function renderCategoryChart() {
@@ -600,6 +683,79 @@
       subscriptionEmpty,
       subscriptionEmptyText
     );
+  }
+
+  function currentCardSummary() {
+    return creditCardApi.summarize(
+      state.creditCard,
+      state.cardItems,
+      state.cardPayments,
+      selectedStatementPeriod,
+      storage.todayStamp()
+    );
+  }
+
+  function syncCardSettingsForm() {
+    const card = state.creditCard || storage.defaultCreditCard();
+    if (cardNameInput && document.activeElement !== cardNameInput && cardNameInput.getAttribute("aria-invalid") !== "true") {
+      cardNameInput.value = card.name || "";
+    }
+    if (cardLimitInput && document.activeElement !== cardLimitInput && cardLimitInput.getAttribute("aria-invalid") !== "true") {
+      cardLimitInput.value = formatBudgetInput(card.limit);
+    }
+    if (cardStatementDay && document.activeElement !== cardStatementDay) {
+      cardStatementDay.value = String(card.statementDay || 15);
+    }
+    if (cardDueDay && document.activeElement !== cardDueDay) {
+      cardDueDay.value = String(card.dueDay || 25);
+    }
+  }
+
+  function renderCreditCardPanel() {
+    if (!selectedStatementPeriod) {
+      selectedStatementPeriod = creditCardApi.currentPeriodPrefix(state.creditCard, storage.todayStamp());
+    }
+    selectedStatementPeriod = creditCardApi.renderPeriodSelect(
+      statementPeriodSelect,
+      state.creditCard,
+      selectedStatementPeriod,
+      storage.todayStamp()
+    );
+    const summary = currentCardSummary();
+    creditCardApi.renderSummary(
+      {
+        name: creditCardName,
+        limit: kpiCardLimit,
+        used: kpiCardUsed,
+        available: kpiCardAvailable,
+        debt: kpiCardDebt,
+        detail: creditCardDetail,
+        usedCard: kpiCardUsedCard,
+        availableCard: kpiCardAvailableCard,
+        debtCard: kpiCardDebtCard,
+        wrap: cardThreshold,
+        badge: cardBadge,
+        usage: cardUsage,
+        meter: cardMeter,
+        fill: cardMeterFill,
+        alert: cardAlert
+      },
+      summary,
+      formatMoney
+    );
+    creditCardApi.renderStatementList(
+      {
+        caption: statementCaption,
+        empty: statementEmpty,
+        emptyText: statementEmptyText,
+        list: statementList
+      },
+      summary
+    );
+    syncCardSettingsForm();
+    if (cardPayDate && !cardPayDate.value) {
+      cardPayDate.value = storage.todayStamp();
+    }
   }
 
   function applySelectedMonth(nextMonth, announce) {
@@ -733,11 +889,24 @@
   }
 
   function cancelEditMode(announce) {
-    const previousId = editingId;
+    const previousId = editingCardId || editingId;
+    const previousCard = Boolean(editingCardId);
     setEditMode(null);
     if (announce) {
       setFormStatus("Düzenleme iptal edildi.");
       setBanner("Durum: Düzenleme iptal edildi. " + dataStatusText(), "info");
+    }
+    if (previousCard && statementList && previousId) {
+      const rows = statementList.querySelectorAll(".tx-item");
+      for (let i = 0; i < rows.length; i += 1) {
+        if (rows[i].dataset.id === previousId) {
+          const cardEditBtn = rows[i].querySelector('button[data-action="edit"]');
+          if (cardEditBtn) {
+            focusNode(cardEditBtn);
+            return;
+          }
+        }
+      }
     }
     const editBtn = findItemActionButton(previousId, "edit");
     if (editBtn) {
@@ -749,10 +918,53 @@
     }
   }
 
-  function setEditMode(item) {
-    editingId = item ? item.id : null;
+  function selectedPaymentMethod() {
+    if (!form) {
+      return "cash";
+    }
+    const checked = form.querySelector('input[name="paymentMethod"]:checked');
+    return checked && checked.value === "card" ? "card" : "cash";
+  }
+
+  function setPaymentMethod(value) {
+    if (!form) {
+      return;
+    }
+    const method = value === "card" ? "card" : "cash";
+    const radio = form.querySelector('input[name="paymentMethod"][value="' + method + '"]');
+    if (radio) {
+      radio.checked = true;
+    }
+  }
+
+  function syncPayMethodVisibility() {
+    const isExpense = selectedType() !== "income";
+    if (payMethodFieldset) {
+      payMethodFieldset.hidden = !isExpense;
+    }
+    if (!isExpense) {
+      setPaymentMethod("cash");
+    }
+  }
+
+  function findCardItemIndex(id) {
+    if (typeof id !== "string" || !id) {
+      return -1;
+    }
+    for (let i = 0; i < state.cardItems.length; i += 1) {
+      if (state.cardItems[i].id === id) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  function setEditMode(item, asCard) {
+    const cardEdit = asCard === true && item;
+    editingCardId = cardEdit ? item.id : null;
+    editingId = !cardEdit && item ? item.id : null;
     if (formTitle) {
-      formTitle.textContent = item ? "İşlemi Düzenle" : "İşlem Ekle";
+      formTitle.textContent = item ? (cardEdit ? "Kart Harcamasını Düzenle" : "İşlemi Düzenle") : "İşlem Ekle";
     }
     if (saveButton) {
       saveButton.textContent = item ? "Güncelle" : "Kaydet";
@@ -767,10 +979,13 @@
       resetFormKeepType();
       return;
     }
-    const typeRadio = form.querySelector('input[name="type"][value="' + item.type + '"]');
+    const typeValue = cardEdit ? "expense" : item.type;
+    const typeRadio = form.querySelector('input[name="type"][value="' + typeValue + '"]');
     if (typeRadio) {
       typeRadio.checked = true;
     }
+    setPaymentMethod(cardEdit ? "card" : "cash");
+    syncPayMethodVisibility();
     if (amountInput) {
       amountInput.value = String(item.amount).replace(".", ",");
     }
@@ -779,13 +994,14 @@
       categoryInput.value = item.category;
     }
     if (noteInput) {
-      noteInput.value = item.note === "Kayıt" ? "" : item.note;
+      const emptyNote = cardEdit ? "Kart harcaması" : "Kayıt";
+      noteInput.value = item.note === emptyNote ? "" : item.note;
     }
     if (dateInput) {
       dateInput.value = item.date || storage.todayStamp();
     }
     clearFieldErrors();
-    setFormStatus("Kayıt düzenleniyor. Değişiklikleri kaydedin veya vazgeçin.");
+    setFormStatus(cardEdit ? "Kart harcaması düzenleniyor. Değişiklikleri kaydedin veya vazgeçin." : "Kayıt düzenleniyor. Değişiklikleri kaydedin veya vazgeçin.");
     if (amountInput) {
       amountInput.focus();
     }
@@ -857,6 +1073,11 @@
     state.items = nextState.items;
     state.subscriptions = Array.isArray(nextState.subscriptions) ? nextState.subscriptions : [];
     state.incomeRules = Array.isArray(nextState.incomeRules) ? nextState.incomeRules : [];
+    state.creditCard = nextState.creditCard && typeof nextState.creditCard === "object"
+      ? nextState.creditCard
+      : storage.defaultCreditCard();
+    state.cardItems = Array.isArray(nextState.cardItems) ? nextState.cardItems : [];
+    state.cardPayments = Array.isArray(nextState.cardPayments) ? nextState.cardPayments : [];
     const saved = persistState();
     if (!saved) {
       state.budget = previous.budget;
@@ -865,6 +1086,9 @@
       state.items = previous.items;
       state.subscriptions = previous.subscriptions;
       state.incomeRules = previous.incomeRules;
+      state.creditCard = previous.creditCard;
+      state.cardItems = previous.cardItems;
+      state.cardPayments = previous.cardPayments;
       return false;
     }
     if (loaded.meta.source === "empty") {
@@ -876,11 +1100,12 @@
 
   function renderSampleControls() {
     const sampleCount = sampleApi.countSampleItems(state.items);
+    const sampleCardCount = hasSampleCardItems(state.cardItems) ? 1 : 0;
     if (sampleStatus) {
       sampleStatus.textContent = sampleApi.describeStatus(state.items);
     }
     if (clearSampleButton) {
-      clearSampleButton.disabled = sampleCount === 0;
+      clearSampleButton.disabled = sampleCount === 0 && sampleCardCount === 0;
     }
     if (loadSampleButton) {
       loadSampleButton.disabled = false;
@@ -932,7 +1157,17 @@
       categories: Array.isArray(base.categories) ? base.categories.slice() : storage.CATEGORIES.slice(),
       items: Array.isArray(base.items) ? base.items.slice() : [],
       subscriptions: Array.isArray(base.subscriptions) ? base.subscriptions.slice() : [],
-      incomeRules: Array.isArray(base.incomeRules) ? base.incomeRules.slice() : []
+      incomeRules: Array.isArray(base.incomeRules) ? base.incomeRules.slice() : [],
+      creditCard: base.creditCard && typeof base.creditCard === "object"
+        ? {
+            name: base.creditCard.name,
+            limit: base.creditCard.limit,
+            statementDay: base.creditCard.statementDay,
+            dueDay: base.creditCard.dueDay
+          }
+        : storage.defaultCreditCard(),
+      cardItems: Array.isArray(base.cardItems) ? base.cardItems.slice() : [],
+      cardPayments: Array.isArray(base.cardPayments) ? base.cardPayments.slice() : []
     };
   }
 
@@ -962,9 +1197,10 @@
       return false;
     }
     hideUndoBar();
-    if (editingId) {
+    if (editingId || editingCardId) {
       setEditMode(null);
     }
+    selectedStatementPeriod = "";
     listFilters = filterApi.defaultFilters();
     filterApi.writeFilters(filterNodes, listFilters);
     selectedMonth = trendApi.currentMonthPrefix();
@@ -1060,7 +1296,7 @@
 
   function resetAllData() {
     const confirmed = window.confirm(
-      "Tüm işlemler, özel kategoriler, üyelikler, gelir kuralları ve aylık bütçe sıfırlansın mı? Tema tercihi korunur. Bu işlem geri alınabilir."
+      "Tüm işlemler, özel kategoriler, üyelikler, gelir kuralları, kredi kartı kayıtları ve aylık bütçe sıfırlansın mı? Tema tercihi korunur. Bu işlem geri alınabilir."
     );
     if (!confirmed) {
       setTransferStatus("Sıfırlama iptal edildi.");
@@ -1115,13 +1351,26 @@
     }
 
     const mergedRulesPreview = sampleApi.mergeSampleRules(state.subscriptions, state.incomeRules, state.categories);
-    if (merged.alreadyComplete && mergedRulesPreview.addedSubscriptions === 0 && mergedRulesPreview.addedIncomeRules === 0) {
+    const mergedCardPreview = sampleApi.mergeSampleCard(state.creditCard, state.cardItems, state.categories);
+    if (
+      merged.alreadyComplete &&
+      mergedRulesPreview.addedSubscriptions === 0 &&
+      mergedRulesPreview.addedIncomeRules === 0 &&
+      mergedCardPreview.addedCardItems === 0 &&
+      !mergedCardPreview.cardUpdated
+    ) {
       renderSampleControls();
       setBanner("Durum: Yurt/kampüs örnek verisi zaten yüklü. " + dataStatusText(), "info");
       return;
     }
 
-    if (merged.addedCount === 0 && mergedRulesPreview.addedSubscriptions === 0 && mergedRulesPreview.addedIncomeRules === 0) {
+    if (
+      merged.addedCount === 0 &&
+      mergedRulesPreview.addedSubscriptions === 0 &&
+      mergedRulesPreview.addedIncomeRules === 0 &&
+      mergedCardPreview.addedCardItems === 0 &&
+      !mergedCardPreview.cardUpdated
+    ) {
       renderSampleControls();
       setBanner("Durum: Örnek veri eklenemedi. Kayıt sınırını kontrol edin.", "warn");
       return;
@@ -1132,12 +1381,15 @@
         ? sampleApi.SAMPLE_BUDGET
         : state.budget;
     const mergedRules = sampleApi.mergeSampleRules(state.subscriptions, state.incomeRules, state.categories);
+    const mergedCard = sampleApi.mergeSampleCard(state.creditCard, state.cardItems, state.categories);
     const normalized = storage.normalizeState(
       snapshotState({
         items: merged.items,
         budget: nextBudget,
         subscriptions: mergedRules.subscriptions,
-        incomeRules: mergedRules.incomeRules
+        incomeRules: mergedRules.incomeRules,
+        creditCard: mergedCard.creditCard || state.creditCard,
+        cardItems: mergedCard.cardItems
       })
     );
 
@@ -1152,7 +1404,7 @@
     }
 
     hideUndoBar();
-    if (editingId) {
+    if (editingId || editingCardId) {
       setEditMode(null);
     }
     listFilters = filterApi.defaultFilters();
@@ -1166,6 +1418,7 @@
         (mergedRules.addedSubscriptions || mergedRules.addedIncomeRules
           ? "; örnek üyelik ve gelir kuralları eklendi"
           : "") +
+        (mergedCard.addedCardItems || mergedCard.cardUpdated ? "; örnek kredi kartı kayıtları eklendi" : "") +
         ". " +
         dataStatusText(),
       "info"
@@ -1175,8 +1428,29 @@
     }
   }
 
+  function hasSampleCardItems(items) {
+    const list = Array.isArray(items) ? items : [];
+    for (let i = 0; i < list.length; i += 1) {
+      if (list[i] && sampleApi.isSampleId(list[i].id)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function stripSampleCardItems(items) {
+    const list = Array.isArray(items) ? items : [];
+    const next = [];
+    for (let i = 0; i < list.length; i += 1) {
+      if (!list[i] || !sampleApi.isSampleId(list[i].id)) {
+        next.push(list[i]);
+      }
+    }
+    return next;
+  }
+
   function clearSampleData() {
-    if (!sampleApi.hasSampleItems(state.items)) {
+    if (!sampleApi.hasSampleItems(state.items) && !hasSampleCardItems(state.cardItems)) {
       renderSampleControls();
       setBanner("Durum: Temizlenecek örnek kayıt yok. " + dataStatusText(), "info");
       return;
@@ -1190,19 +1464,20 @@
       return;
     }
 
-    const previousItems = state.items.slice();
+    const previous = cloneSnapshot(state);
     const nextItems = sampleApi.stripSampleItems(state.items);
-    const normalized = storage.normalizeState(snapshotState({ items: nextItems }));
-    if (!persistItems(normalized.state.items)) {
+    const nextCardItems = stripSampleCardItems(state.cardItems);
+    const normalized = storage.normalizeState(snapshotState({ items: nextItems, cardItems: nextCardItems }));
+    if (!persistSnapshot(normalized.state)) {
       setBanner("Durum: Örnek veri temizlenemedi.", "warn");
       return;
     }
 
-    if (editingId && sampleApi.isSampleId(editingId)) {
+    if ((editingId && sampleApi.isSampleId(editingId)) || (editingCardId && sampleApi.isSampleId(editingCardId))) {
       setEditMode(null);
     }
     renderStoredSummary();
-    showBulkUndo(previousItems, "Örnek kayıtlar silindi. Kısa süre içinde geri alabilirsiniz.");
+    showStateUndo(previous, "Örnek kayıtlar silindi. Kısa süre içinde geri alabilirsiniz.");
     setBanner("Durum: Yurt/kampüs örnek kayıtları temizlendi. Geri almak için Geri al düğmesini kullanın.", "warn");
   }
 
@@ -1270,6 +1545,10 @@
     for (let i = 0; i < radios.length; i += 1) {
       radios[i].removeAttribute("aria-invalid");
     }
+    const payRadios = form ? form.querySelectorAll('input[name="paymentMethod"]') : [];
+    for (let i = 0; i < payRadios.length; i += 1) {
+      payRadios[i].removeAttribute("aria-invalid");
+    }
   }
 
   function showFieldErrors(errors) {
@@ -1286,6 +1565,14 @@
       }
       if (key === "type" && form) {
         const radios = form.querySelectorAll('input[name="type"]');
+        for (let r = 0; r < radios.length; r += 1) {
+          radios[r].setAttribute("aria-invalid", "true");
+        }
+        if (!firstFocus && radios[0]) {
+          firstFocus = radios[0];
+        }
+      } else if (key === "paymentMethod" && form) {
+        const radios = form.querySelectorAll('input[name="paymentMethod"]');
         for (let r = 0; r < radios.length; r += 1) {
           radios[r].setAttribute("aria-invalid", "true");
         }
@@ -1309,11 +1596,14 @@
       return;
     }
     const type = selectedType() || "expense";
+    const method = selectedPaymentMethod();
     form.reset();
     const radio = form.querySelector('input[name="type"][value="' + type + '"]');
     if (radio) {
       radio.checked = true;
     }
+    setPaymentMethod(type === "income" ? "cash" : method);
+    syncPayMethodVisibility();
     if (dateInput) {
       dateInput.value = storage.todayStamp();
     }
@@ -1332,29 +1622,125 @@
     clearFieldErrors();
     setFormStatus("");
 
-    const isEdit = typeof editingId === "string" && editingId !== "";
-    if (!isEdit && state.items.length >= storage.MAX_ITEMS) {
-      setFormStatus("Kayıt sınırına ulaşıldı. Yeni işlem eklenemedi.");
-      setBanner("Durum: Kayıt sınırına ulaşıldı.", "warn");
+    const type = selectedType();
+    const payMethod = type === "expense" ? selectedPaymentMethod() : "cash";
+    const saveAsCard = type === "expense" && payMethod === "card";
+    const isCardEdit = typeof editingCardId === "string" && editingCardId !== "";
+    const isCashEdit = typeof editingId === "string" && editingId !== "";
+    const isEdit = isCardEdit || isCashEdit;
+
+    if (isCardEdit && findCardItemIndex(editingCardId) === -1) {
+      setEditMode(null);
+      setFormStatus("Düzenlenen kart harcaması bulunamadı.");
+      setBanner("Durum: Düzenleme iptal edildi.", "warn");
       return;
     }
-
-    if (isEdit && findItemIndex(editingId) === -1) {
+    if (isCashEdit && findItemIndex(editingId) === -1) {
       setEditMode(null);
       setFormStatus("Düzenlenen kayıt bulunamadı.");
       setBanner("Durum: Düzenleme iptal edildi.", "warn");
       return;
     }
 
+    if (saveAsCard) {
+      if (!isCardEdit && !isCashEdit && state.cardItems.length >= storage.MAX_CARD_ITEMS) {
+        setFormStatus("Kart harcama sınırına ulaşıldı.");
+        setBanner("Durum: Kart harcama sınırına ulaşıldı.", "warn");
+        return;
+      }
+      if (isCashEdit && state.cardItems.length >= storage.MAX_CARD_ITEMS) {
+        setFormStatus("Kart harcama sınırına ulaşıldığı için kayıt karta taşınamadı.");
+        setBanner("Durum: Kart harcama sınırına ulaşıldı.", "warn");
+        return;
+      }
+
+      const cardResult = storage.validateCardItemInput(
+        {
+          amount: amountInput ? amountInput.value : "",
+          category: categoryInput ? categoryInput.value : "",
+          note: noteInput ? noteInput.value : "",
+          date: dateInput ? dateInput.value : ""
+        },
+        isCardEdit ? editingCardId : isCashEdit ? editingId : null,
+        state.categories
+      );
+      if (!cardResult.ok) {
+        showFieldErrors(cardResult.errors);
+        setFormStatus("Formdaki hataları düzeltin.");
+        setBanner("Durum: Kart harcaması kaydedilemedi; girdi doğrulaması başarısız.", "warn");
+        return;
+      }
+
+      let nextCardItems;
+      if (isCardEdit) {
+        nextCardItems = state.cardItems.map(function (item) {
+          return item.id === editingCardId ? cardResult.item : item;
+        });
+      } else {
+        nextCardItems = state.cardItems.concat([cardResult.item]);
+      }
+      const nextItems = isCashEdit
+        ? state.items.filter(function (item) {
+            return item.id !== editingId;
+          })
+        : state.items;
+      const normalized = storage.normalizeState(snapshotState({ items: nextItems, cardItems: nextCardItems }));
+      const expectedCardCount = isCardEdit ? state.cardItems.length : state.cardItems.length + 1;
+      if (normalized.state.cardItems.length !== expectedCardCount) {
+        setFormStatus("Kart harcaması şema doğrulamasından geçmedi.");
+        setBanner("Durum: Kart harcaması kaydedilemedi.", "warn");
+        return;
+      }
+      if (!persistSnapshot(normalized.state)) {
+        setFormStatus("Kart harcaması yerel depoya yazılamadı.");
+        setBanner("Durum: Kart harcaması kaydedilemedi.", "warn");
+        return;
+      }
+
+      renderStoredSummary();
+      const after = currentCardSummary();
+      const overLimit = after.card.limit > 0 && after.used > after.card.limit;
+      if (isEdit) {
+        setEditMode(null);
+        setFormStatus("Kart harcaması güncellendi. Nakit bakiye değişmedi.");
+        setBanner(
+          "Durum: Kart harcaması güncellendi." + (overLimit ? " Kullanılan limit kart limitini aştı." : " ") + dataStatusText(),
+          overLimit ? "warn" : "info"
+        );
+      } else {
+        resetFormKeepType();
+        setFormStatus("Kart harcaması eklendi. Nakit bakiye değişmedi.");
+        setBanner(
+          "Durum: Kart harcaması eklendi." + (overLimit ? " Kullanılan limit kart limitini aştı." : " ") + dataStatusText(),
+          overLimit ? "warn" : "info"
+        );
+      }
+      if (amountInput) {
+        amountInput.focus();
+      }
+      return;
+    }
+
+    if (!isEdit && state.items.length >= storage.MAX_ITEMS) {
+      setFormStatus("Kayıt sınırına ulaşıldı. Yeni işlem eklenemedi.");
+      setBanner("Durum: Kayıt sınırına ulaşıldı.", "warn");
+      return;
+    }
+    if (isCardEdit && state.items.length >= storage.MAX_ITEMS) {
+      setFormStatus("Kayıt sınırına ulaşıldığı için kart harcaması nakde taşınamadı.");
+      setBanner("Durum: Kayıt sınırına ulaşıldı.", "warn");
+      return;
+    }
+
     const result = storage.validateItemInput(
       {
-        type: selectedType(),
+        type: type,
         amount: amountInput ? amountInput.value : "",
         category: categoryInput ? categoryInput.value : "",
         note: noteInput ? noteInput.value : "",
         date: dateInput ? dateInput.value : ""
       },
-      isEdit ? editingId : null,
+      isCashEdit ? editingId : isCardEdit ? editingCardId : null,
       state.categories
     );
 
@@ -1370,7 +1756,7 @@
       return;
     }
 
-    if (isEdit) {
+    if (isCashEdit) {
       const originalIndex = findItemIndex(editingId);
       const original = originalIndex === -1 ? null : state.items[originalIndex];
       if (original && original.source === "subscription") {
@@ -1379,27 +1765,38 @@
           result.item.ruleId = original.ruleId;
         }
       }
+      if (original && original.source === "card-payment") {
+        result.item.source = "card-payment";
+        if (original.paymentId) {
+          result.item.paymentId = original.paymentId;
+        }
+      }
     }
 
     let nextItems;
-    if (isEdit) {
+    if (isCashEdit) {
       nextItems = state.items.map(function (item) {
         return item.id === editingId ? result.item : item;
       });
     } else {
       nextItems = state.items.concat([result.item]);
     }
+    const nextCardItems = isCardEdit
+      ? state.cardItems.filter(function (item) {
+          return item.id !== editingCardId;
+        })
+      : state.cardItems;
 
-    const normalized = storage.normalizeState(snapshotState({ items: nextItems }));
+    const normalized = storage.normalizeState(snapshotState({ items: nextItems, cardItems: nextCardItems }));
 
-    const expectedCount = isEdit ? state.items.length : state.items.length + 1;
+    const expectedCount = isCashEdit ? state.items.length : state.items.length + 1;
     if (normalized.state.items.length !== expectedCount) {
       setFormStatus("Kayıt şema doğrulamasından geçmedi.");
       setBanner(isEdit ? "Durum: Kayıt güncellenemedi." : "Durum: Kayıt eklenemedi.", "warn");
       return;
     }
 
-    if (!persistItems(normalized.state.items)) {
+    if (!persistSnapshot(normalized.state)) {
       setFormStatus("Kayıt yerel depoya yazılamadı.");
       setBanner("Durum: Kayıt kaydedilemedi.", "warn");
       return;
@@ -1476,7 +1873,7 @@
         return;
       }
       hideUndoBar();
-      if (editingId) {
+      if (editingId || editingCardId) {
         setEditMode(null);
       }
       listFilters = filterApi.defaultFilters();
@@ -1551,6 +1948,31 @@
       hideUndoBar();
       renderStoredSummary();
       setBanner("Durum: Silinen gelir kuralı geri alındı. " + dataStatusText(), "info");
+      return;
+    }
+
+    if (pendingUndo.mode === "card-item" && pendingUndo.item) {
+      if (state.cardItems.length >= storage.MAX_CARD_ITEMS) {
+        setBanner("Durum: Kart harcama sınırına ulaşıldığı için geri alınamadı.", "warn");
+        return;
+      }
+      const restoredCard = pendingUndo.item;
+      const insertCardAt = Math.max(0, Math.min(pendingUndo.index, state.cardItems.length));
+      const nextCardItems = state.cardItems.slice();
+      nextCardItems.splice(insertCardAt, 0, restoredCard);
+      const normalizedCard = storage.normalizeState(snapshotState({ cardItems: nextCardItems }));
+      if (normalizedCard.state.cardItems.length !== state.cardItems.length + 1) {
+        setBanner("Durum: Kart harcaması geri alınamadı.", "warn");
+        return;
+      }
+      if (!persistSnapshot(normalizedCard.state)) {
+        setBanner("Durum: Geri alma kaydedilemedi.", "warn");
+        return;
+      }
+      hideUndoBar();
+      renderStoredSummary();
+      setFormStatus("Silinen kart harcaması geri alındı.");
+      setBanner("Durum: Silinen kart harcaması geri alındı. " + dataStatusText(), "info");
       return;
     }
 
@@ -2219,9 +2641,216 @@
     setBanner("Durum: " + added + " üyelik gider olarak işlendi." + extra + " " + dataStatusText(), "info");
   }
 
+  function handleCreditCardSubmit(event) {
+    event.preventDefault();
+    clearRuleErrors(cardFormErrors, cardFormInputs);
+    setNodeStatus(creditCardStatus, "");
+
+    const result = storage.validateCreditCardInput({
+      name: cardNameInput ? cardNameInput.value : "",
+      limit: cardLimitInput ? cardLimitInput.value : "",
+      statementDay: cardStatementDay ? cardStatementDay.value : "",
+      dueDay: cardDueDay ? cardDueDay.value : ""
+    });
+    if (!result.ok) {
+      showRuleErrors(result.errors, cardFormErrors, cardFormInputs);
+      setNodeStatus(creditCardStatus, "Formdaki hataları düzeltin.");
+      setBanner("Durum: Kart ayarları kaydedilemedi.", "warn");
+      return;
+    }
+
+    const normalized = storage.normalizeState(snapshotState({ creditCard: result.card }));
+    if (!persistSnapshot(normalized.state)) {
+      setNodeStatus(creditCardStatus, "Kart ayarları yerel depoya yazılamadı.");
+      setBanner("Durum: Kart ayarları kaydedilemedi.", "warn");
+      return;
+    }
+
+    selectedStatementPeriod = creditCardApi.currentPeriodPrefix(state.creditCard, storage.todayStamp());
+    renderStoredSummary();
+    setNodeStatus(creditCardStatus, "Kart ayarları kaydedildi.");
+    setBanner("Durum: Kredi kartı ayarları güncellendi. " + dataStatusText(), "info");
+  }
+
+  function applyStatementPeriod(nextPrefix, announce) {
+    selectedStatementPeriod = nextPrefix;
+    renderCreditCardPanel();
+    if (announce) {
+      const summary = currentCardSummary();
+      setBanner("Durum: " + summary.bounds.label + " ekstresi gösteriliyor. " + dataStatusText(), "info");
+    }
+  }
+
+  function handleStatementListClick(event) {
+    const button = event.target.closest("button[data-action]");
+    if (!button || !statementList || !statementList.contains(button)) {
+      return;
+    }
+    const row = button.closest(".tx-item");
+    const id = row ? row.dataset.id : "";
+    const index = findCardItemIndex(id);
+    if (index === -1) {
+      return;
+    }
+    const item = state.cardItems[index];
+    if (button.dataset.action === "edit") {
+      hideUndoBar();
+      setEditMode(item, true);
+      setBanner("Durum: Kart harcaması düzenleme modunda.", "info");
+      focusNode(amountInput, true);
+      return;
+    }
+    if (button.dataset.action === "delete") {
+      const snapshot = {
+        mode: "card-item",
+        item: item,
+        index: index
+      };
+      const nextCardItems = state.cardItems.filter(function (entry) {
+        return entry.id !== item.id;
+      });
+      const normalized = storage.normalizeState(snapshotState({ cardItems: nextCardItems }));
+      if (!persistSnapshot(normalized.state)) {
+        setBanner("Durum: Kart harcaması silinemedi.", "warn");
+        return;
+      }
+      if (editingCardId === item.id) {
+        setEditMode(null);
+      }
+      renderStoredSummary();
+      pendingUndo = snapshot;
+      if (undoText) {
+        undoText.textContent = "Kart harcaması silindi. Kısa süre içinde geri alabilirsiniz.";
+      }
+      if (undoBar) {
+        undoBar.hidden = false;
+      }
+      clearUndoTimer();
+      undoTimer = window.setTimeout(function () {
+        hideUndoBar();
+      }, UNDO_MS);
+      if (undoButton && typeof undoButton.focus === "function") {
+        undoButton.focus();
+      }
+      setFormStatus("Kart harcaması silindi.");
+      setBanner("Durum: Kart harcaması silindi. Geri almak için Geri al düğmesini kullanın.", "warn");
+    }
+  }
+
+  function handleCardPayFull() {
+    const summary = currentCardSummary();
+    if (cardPayAmount) {
+      cardPayAmount.value = summary.statementDebt > 0 ? String(summary.statementDebt).replace(".", ",") : "";
+    }
+    setNodeStatus(cardPayStatus, summary.statementDebt > 0 ? "Güncel borç tutarı yazıldı." : "Ödenecek kart borcu yok.");
+  }
+
+  function handleCardPaySubmit(event) {
+    event.preventDefault();
+    clearRuleErrors(cardPayErrors, cardPayInputs);
+    setNodeStatus(cardPayStatus, "");
+
+    const summary = currentCardSummary();
+    const result = storage.validateCardPaymentInput(
+      {
+        amount: cardPayAmount ? cardPayAmount.value : "",
+        date: cardPayDate ? cardPayDate.value : "",
+        postedToBudget: cardPayBudget ? cardPayBudget.checked : false
+      },
+      summary.statementDebt
+    );
+    if (!result.ok) {
+      showRuleErrors(result.errors, cardPayErrors, cardPayInputs);
+      setNodeStatus(cardPayStatus, "Formdaki hataları düzeltin.");
+      setBanner("Durum: Kart borcu ödenemedi.", "warn");
+      return;
+    }
+
+    if (state.cardPayments.length >= storage.MAX_CARD_PAYMENTS) {
+      setNodeStatus(cardPayStatus, "Kart ödeme sınırına ulaşıldı.");
+      setBanner("Durum: Kart ödeme sınırına ulaşıldı.", "warn");
+      return;
+    }
+
+    const payment = result.payment;
+    let nextItems = state.items;
+    if (payment.postedToBudget) {
+      if (state.items.length >= storage.MAX_ITEMS) {
+        setNodeStatus(cardPayStatus, "Kayıt sınırına ulaşıldığı için ödeme bütçeye işlenemedi.");
+        setBanner("Durum: Kayıt sınırına ulaşıldı.", "warn");
+        return;
+      }
+      const budgetItem = storage.validateItemInput(
+        {
+          type: "expense",
+          amount: payment.amount,
+          category: "Diğer",
+          note: ((state.creditCard && state.creditCard.name ? state.creditCard.name : "Kredi kartı") + " ekstresi").slice(0, 80),
+          date: payment.date
+        },
+        null,
+        state.categories
+      );
+      if (!budgetItem.ok || !budgetItem.item) {
+        setNodeStatus(cardPayStatus, "Ödeme bütçe kaydına dönüştürülemedi.");
+        setBanner("Durum: Kart borcu ödenemedi.", "warn");
+        return;
+      }
+      budgetItem.item.source = "card-payment";
+      budgetItem.item.paymentId = payment.id;
+      payment.budgetItemId = budgetItem.item.id;
+      nextItems = state.items.concat([budgetItem.item]);
+    }
+
+    const nextPayments = state.cardPayments.concat([payment]);
+    const normalized = storage.normalizeState(
+      snapshotState({
+        items: nextItems,
+        cardPayments: nextPayments
+      })
+    );
+    if (normalized.state.cardPayments.length !== state.cardPayments.length + 1) {
+      setNodeStatus(cardPayStatus, "Ödeme şema doğrulamasından geçmedi.");
+      setBanner("Durum: Kart borcu ödenemedi.", "warn");
+      return;
+    }
+    if (!persistSnapshot(normalized.state)) {
+      setNodeStatus(cardPayStatus, "Ödeme yerel depoya yazılamadı.");
+      setBanner("Durum: Kart borcu ödenemedi.", "warn");
+      return;
+    }
+
+    if (cardPayAmount) {
+      cardPayAmount.value = "";
+    }
+    if (cardPayBudget) {
+      cardPayBudget.checked = false;
+    }
+    renderStoredSummary();
+    const postedNote = payment.postedToBudget ? " Ödeme ana bütçeye gider olarak işlendi." : " Nakit bakiye değişmedi.";
+    setNodeStatus(cardPayStatus, "Kart borcu ödendi." + postedNote);
+    setBanner("Durum: Kart borcu ödendi." + postedNote + " " + dataStatusText(), "info");
+  }
+
+  function focusCardExpenseForm() {
+    const expenseRadio = form ? form.querySelector('input[name="type"][value="expense"]') : null;
+    if (expenseRadio) {
+      expenseRadio.checked = true;
+    }
+    setPaymentMethod("card");
+    syncPayMethodVisibility();
+    setBanner("Durum: Kart harcaması için işlem formu hazır. " + dataStatusText(), "info");
+    focusNode(amountInput, true);
+  }
+
   if (form && dateInput) {
     dateInput.value = storage.todayStamp();
     form.addEventListener("submit", handleSubmit);
+    const typeRadios = form.querySelectorAll('input[name="type"]');
+    for (let i = 0; i < typeRadios.length; i += 1) {
+      typeRadios[i].addEventListener("change", syncPayMethodVisibility);
+    }
+    syncPayMethodVisibility();
   }
 
   if (budgetForm) {
@@ -2326,6 +2955,58 @@
     loadSampleSubscriptionButton.addEventListener("click", loadSampleData);
   }
 
+  if (creditCardForm) {
+    creditCardForm.addEventListener("submit", handleCreditCardSubmit);
+  }
+
+  if (cardPayForm) {
+    cardPayForm.addEventListener("submit", handleCardPaySubmit);
+  }
+
+  if (cardPayFullButton) {
+    cardPayFullButton.addEventListener("click", handleCardPayFull);
+  }
+
+  if (statementList) {
+    statementList.addEventListener("click", handleStatementListClick);
+  }
+
+  if (statementPeriodSelect) {
+    statementPeriodSelect.addEventListener("change", function () {
+      applyStatementPeriod(statementPeriodSelect.value, true);
+    });
+  }
+
+  if (statementPrevButton) {
+    statementPrevButton.addEventListener("click", function () {
+      const current = selectedStatementPeriod || creditCardApi.currentPeriodPrefix(state.creditCard, storage.todayStamp());
+      const year = Number(current.slice(0, 4));
+      const month = Number(current.slice(5, 7));
+      const date = new Date(year, month - 2, 1);
+      const next = date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0");
+      applyStatementPeriod(next, true);
+    });
+  }
+
+  if (statementNextButton) {
+    statementNextButton.addEventListener("click", function () {
+      const current = selectedStatementPeriod || creditCardApi.currentPeriodPrefix(state.creditCard, storage.todayStamp());
+      const year = Number(current.slice(0, 4));
+      const month = Number(current.slice(5, 7));
+      const date = new Date(year, month, 1);
+      const next = date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0");
+      applyStatementPeriod(next, true);
+    });
+  }
+
+  if (loadSampleCardButton) {
+    loadSampleCardButton.addEventListener("click", loadSampleData);
+  }
+
+  if (cardAddButton) {
+    cardAddButton.addEventListener("click", focusCardExpenseForm);
+  }
+
   if (filterForm) {
     filterForm.addEventListener("submit", function (event) {
       event.preventDefault();
@@ -2423,7 +3104,7 @@
           closeShortcutHelp();
           return true;
         }
-        if (editingId) {
+        if (editingId || editingCardId) {
           cancelEditMode(true);
           return true;
         }
@@ -2494,6 +3175,11 @@
 
   subscriptionApi.fillDaySelect(subscriptionDay, false);
   subscriptionApi.fillDaySelect(incomeRuleDay, true);
+  creditCardApi.fillDaySelect(cardStatementDay);
+  creditCardApi.fillDaySelect(cardDueDay);
+  if (cardPayDate) {
+    cardPayDate.value = storage.todayStamp();
+  }
   if (subscriptionCategory) {
     subscriptionCategory.value = "Abonelik";
   }

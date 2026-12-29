@@ -14,6 +14,7 @@ Yurt ve kampüs yaşamındaki burs, harçlık, yemek, ulaşım ve abonelik harca
 - Aylık bütçe, kalan bakiye ve günlük güvenli limit
 - Aylık üyelikler: ekleme, düzenleme, silme, aktif/pasif; vadesi gelenleri tek seferlik gider olarak işleme
 - Yatırma gününe göre gelir planı: beklenen/gerçekleşen gelir ve seçili aya göre kalan bakiye
+- Kredi Kartı ve Ekstre: kart adı, limit, kesim/son ödeme günü; kullanılan/kalan limit, %80/%100 doluluk rozeti; nakit bakiyeden ayrı kart harcaması; dönem ekstresi, Undo ile silme; kısmi/tam borç ödeme
 - Bütçe eşik rozetleri: normal, %80 uyarı, %100 aşım
 - Saf SVG kategori dağılımı ve günlük/aylık harcama trendi
 - Bellek içi arama; tür, kategori ve tarih aralığı filtresi
@@ -47,6 +48,7 @@ Kısayol listesi için `?` tuşuna veya **Kısayollar** düğmesine basın.
 | `js/sample.js` | Yurt/kampüs örnek verisi |
 | `js/subscriptions.js` | Aylık üyelikler ve vade işleme |
 | `js/income-plan.js` | Yatırma gününe göre gelir planı |
+| `js/credit-card.js` | Kredi kartı limiti, ekstre dönemi ve borç özeti |
 | `js/transfer.js` | JSON/CSV aktarım ve CSV formül koruması |
 | `js/shortcuts.js` | Klavye kısayolları ve odak yönetimi |
 | `PROJE_MAKALESI.md` | Problem, mimari ve kazanımlar |

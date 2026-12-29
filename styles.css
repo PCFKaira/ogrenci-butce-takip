@@ -468,9 +468,36 @@ input[type="file"]:focus-visible,
 }
 
 .plan-card,
-.subscription-card {
+.subscription-card,
+.credit-card-panel {
   min-width: 0;
   align-content: start;
+}
+
+.credit-card-name {
+  margin: 0;
+  min-width: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.credit-kpis {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.pay-method-hint {
+  margin: 0;
+}
+
+.statement-panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.statement-panel .tx-list {
+  max-height: min(50vh, 480px);
 }
 
 .plan-head {
@@ -1172,6 +1199,12 @@ input[type="file"]:focus-visible,
   margin-top: 6px;
 }
 
+.tx-tag[data-kind="card"] {
+  background: var(--warn-bg);
+  color: var(--text);
+  border-color: var(--warn-border);
+}
+
 .tx-tag[data-kind="income"] {
   background: var(--tag-custom-bg);
   color: var(--income);
@@ -1432,6 +1465,10 @@ body.help-open {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
+  .credit-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .chart-panel {
     grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
   }
@@ -1490,7 +1527,8 @@ body.help-open {
   }
 
   .kpis,
-  .income-kpis {
+  .income-kpis,
+  .credit-kpis {
     grid-template-columns: 1fr;
   }
 
@@ -1575,7 +1613,8 @@ body.help-open {
   .card,
   .budget-form,
   .budget-threshold,
-  .rule-item {
+  .rule-item,
+  .credit-card-panel {
     padding: 12px;
   }
 
@@ -1699,9 +1738,15 @@ body.help-open {
   .trend-card,
   .plan-card,
   .subscription-card,
+  .credit-card-panel,
   .rule-item {
     break-inside: avoid;
     box-shadow: none;
+  }
+
+  .statement-panel .tx-list {
+    max-height: none;
+    overflow: visible;
   }
 
   .tx-list {

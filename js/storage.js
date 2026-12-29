@@ -1,6 +1,6 @@
 (function (global) {
   const STORAGE_KEY = "ogrenci_butce_v1";
-  const MAX_RAW_LENGTH = 512000;
+  const MAX_RAW_LENGTH = 768000;
   const MAX_ITEMS = 500;
   const DEFAULT_BUDGET = 12000;
   const MAX_BUDGET = 100000000;
@@ -12,7 +12,21 @@
   const MAX_SUBSCRIPTIONS = 40;
   const MAX_INCOME_RULES = 40;
   const MAX_RULE_NAME = 80;
+  const MAX_CARD_ITEMS = 300;
+  const MAX_CARD_PAYMENTS = 200;
+  const MAX_CARD_NAME = 80;
+  const MAX_CARD_LIMIT = 100000000;
+  const DEFAULT_CARD_NAME = "Kredi Kartı";
   const CATEGORIES = ["Yemek", "Ulaşım", "Barınma", "Eğitim", "Abonelik", "Burs", "Diğer"];
+
+  function defaultCreditCard() {
+    return {
+      name: DEFAULT_CARD_NAME,
+      limit: 0,
+      statementDay: 15,
+      dueDay: 25
+    };
+  }
 
   function defaultState() {
     return {
@@ -22,7 +36,10 @@
       categories: CATEGORIES.slice(),
       items: [],
       subscriptions: [],
-      incomeRules: []
+      incomeRules: [],
+      creditCard: defaultCreditCard(),
+      cardItems: [],
+      cardPayments: []
     };
   }
 
@@ -500,7 +517,298 @@
       }
     }
 
+    if (raw.source === "card-payment") {
+      item.source = "card-payment";
+      const paymentId = asSafeString(
+        typeof raw.paymentId === "string" || typeof raw.paymentId === "number" ? String(raw.paymentId) : "",
+        MAX_ID
+      );
+      if (paymentId) {
+        item.paymentId = paymentId;
+      }
+    }
+
     return item;
+  }
+
+  function parseCardName(raw) {
+    if (typeof raw !== "string") {
+      return null;
+    }
+    const text = raw.replace(/\s+/g, " ").trim();
+    if (!text || text.length > MAX_CARD_NAME) {
+      return null;
+    }
+    if (/[\u0000-\u001F\u007F<>]/.test(text)) {
+      return null;
+    }
+    return text;
+  }
+
+  function parseCardLimit(raw) {
+    if (typeof raw === "number") {
+      if (!Number.isFinite(raw) || raw < 0 || raw > MAX_CARD_LIMIT) {
+        return null;
+      }
+      return Math.round(raw * 100) / 100;
+    }
+    if (typeof raw !== "string") {
+      return null;
+    }
+    const text = raw.trim().replace(/\s+/g, "").replace(",", ".");
+    if (!/^\d+(\.\d{1,2})?$/.test(text)) {
+      return null;
+    }
+    const amount = Number(text);
+    if (!Number.isFinite(amount) || amount < 0 || amount > MAX_CARD_LIMIT) {
+      return null;
+    }
+    return Math.round(amount * 100) / 100;
+  }
+
+  function normalizeCreditCard(raw) {
+    const fallback = defaultCreditCard();
+    if (raw == null) {
+      return { card: fallback, recovered: false };
+    }
+    if (!isPlainObject(raw)) {
+      return { card: fallback, recovered: true };
+    }
+
+    let recovered = false;
+    const name = parseCardName(raw.name) || asSafeString(raw.name, MAX_CARD_NAME);
+    const card = {
+      name: name || fallback.name,
+      limit: fallback.limit,
+      statementDay: fallback.statementDay,
+      dueDay: fallback.dueDay
+    };
+    if (!name) {
+      recovered = raw.name != null && raw.name !== "";
+    }
+
+    const limit = asFiniteNumber(raw.limit);
+    if (limit === null || limit < 0 || limit > MAX_CARD_LIMIT) {
+      recovered = raw.limit != null;
+    } else {
+      card.limit = Math.round(limit * 100) / 100;
+    }
+
+    const statementDay = parseDayOfMonth(raw.statementDay, false);
+    if (!statementDay) {
+      recovered = raw.statementDay != null;
+    } else {
+      card.statementDay = statementDay.day;
+    }
+
+    const dueDay = parseDayOfMonth(raw.dueDay, false);
+    if (!dueDay) {
+      recovered = raw.dueDay != null;
+    } else {
+      card.dueDay = dueDay.day;
+    }
+
+    return { card: card, recovered: recovered };
+  }
+
+  function normalizeCardItem(raw, index) {
+    if (!isPlainObject(raw)) {
+      return null;
+    }
+    const amount = asFiniteNumber(raw.amount);
+    if (amount === null || amount <= 0 || amount > MAX_AMOUNT) {
+      return null;
+    }
+    const category = parseCategoryInput(raw.category) || asSafeString(raw.category, MAX_CATEGORY) || "Diğer";
+    const note = asSafeString(raw.note, MAX_NOTE) || "Kart harcaması";
+    const rawId = typeof raw.id === "string" || typeof raw.id === "number" ? String(raw.id) : "";
+    const id = asSafeString(rawId, MAX_ID) || "card-" + String(index);
+    const item = {
+      id: id,
+      category: category,
+      note: note,
+      amount: Math.round(amount * 100) / 100
+    };
+    if (typeof raw.date === "string" && isValidDateString(raw.date)) {
+      item.date = raw.date;
+    }
+    return item;
+  }
+
+  function normalizeCardPayment(raw, index) {
+    if (!isPlainObject(raw)) {
+      return null;
+    }
+    const amount = asFiniteNumber(raw.amount);
+    if (amount === null || amount <= 0 || amount > MAX_AMOUNT) {
+      return null;
+    }
+    const rawId = typeof raw.id === "string" || typeof raw.id === "number" ? String(raw.id) : "";
+    const id = asSafeString(rawId, MAX_ID) || "cpay-" + String(index);
+    const payment = {
+      id: id,
+      amount: Math.round(amount * 100) / 100,
+      postedToBudget: raw.postedToBudget === true
+    };
+    if (typeof raw.date === "string" && isValidDateString(raw.date)) {
+      payment.date = raw.date;
+    }
+    const budgetItemId = asSafeString(
+      typeof raw.budgetItemId === "string" || typeof raw.budgetItemId === "number" ? String(raw.budgetItemId) : "",
+      MAX_ID
+    );
+    if (budgetItemId) {
+      payment.budgetItemId = budgetItemId;
+    }
+    return payment;
+  }
+
+  function validateCreditCardInput(raw) {
+    const errors = {};
+    if (!isPlainObject(raw)) {
+      return { ok: false, card: null, errors: { form: "Geçersiz form verisi." } };
+    }
+
+    const name = parseCardName(raw.name);
+    if (!name) {
+      if (typeof raw.name !== "string" || !raw.name.replace(/\s+/g, " ").trim()) {
+        errors.name = "Kart adı boş olamaz.";
+      } else if (raw.name.replace(/\s+/g, " ").trim().length > MAX_CARD_NAME) {
+        errors.name = "Kart adı en fazla 80 karakter olabilir.";
+      } else {
+        errors.name = "Kart adında geçersiz karakter var.";
+      }
+    }
+
+    const limit = parseCardLimit(raw.limit);
+    if (limit === null) {
+      errors.limit = "Limit 0 veya daha büyük olmalı, en fazla iki ondalık içermelidir.";
+    }
+
+    const statementDay = parseDayOfMonth(raw.statementDay, false);
+    if (!statementDay) {
+      errors.statementDay = "Hesap kesim günü 1 ile 31 arasında olmalı.";
+    }
+
+    const dueDay = parseDayOfMonth(raw.dueDay, false);
+    if (!dueDay) {
+      errors.dueDay = "Son ödeme günü 1 ile 31 arasında olmalı.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      return { ok: false, card: null, errors: errors };
+    }
+
+    return {
+      ok: true,
+      card: {
+        name: name,
+        limit: limit,
+        statementDay: statementDay.day,
+        dueDay: dueDay.day
+      },
+      errors: {}
+    };
+  }
+
+  function validateCardItemInput(raw, existingId, allowedCategories) {
+    const errors = {};
+    if (!isPlainObject(raw)) {
+      return { ok: false, item: null, errors: { form: "Geçersiz form verisi." } };
+    }
+
+    const amount = parseAmountInput(raw.amount);
+    if (amount === null) {
+      errors.amount = "Tutar 0'dan büyük olmalı ve en fazla iki ondalık içermelidir.";
+    }
+
+    const allowed = Array.isArray(allowedCategories) && allowedCategories.length
+      ? allowedCategories
+      : CATEGORIES;
+    const parsedCategory = parseCategoryInput(raw.category);
+    const category = parsedCategory ? findCategoryName(allowed, parsedCategory) : null;
+    if (!category) {
+      errors.category = "Listeden bir kategori seçin.";
+    }
+
+    let note = "Kart harcaması";
+    if (raw.note != null && raw.note !== "") {
+      if (typeof raw.note !== "string") {
+        errors.note = "Açıklama metin olmalı.";
+      } else {
+        const trimmed = raw.note.replace(/\s+/g, " ").trim();
+        if (trimmed.length > MAX_NOTE) {
+          errors.note = "Açıklama en fazla 80 karakter olabilir.";
+        } else if (trimmed) {
+          note = trimmed;
+        }
+      }
+    }
+
+    let date = raw.date;
+    if (date == null || date === "") {
+      date = todayStamp();
+    } else if (!isValidDateString(date)) {
+      errors.date = "Geçerli bir tarih girin.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      return { ok: false, item: null, errors: errors };
+    }
+
+    const keptId = asSafeString(typeof existingId === "string" ? existingId : "", MAX_ID);
+    return {
+      ok: true,
+      item: {
+        id: keptId || createRuleId("card-"),
+        category: category,
+        note: note,
+        amount: amount,
+        date: date
+      },
+      errors: {}
+    };
+  }
+
+  function validateCardPaymentInput(raw, outstanding) {
+    const errors = {};
+    if (!isPlainObject(raw)) {
+      return { ok: false, payment: null, errors: { form: "Geçersiz form verisi." } };
+    }
+
+    const amount = parseAmountInput(raw.amount);
+    if (amount === null) {
+      errors.amount = "Ödeme tutarı 0'dan büyük olmalı ve en fazla iki ondalık içermelidir.";
+    }
+
+    const debt = Number.isFinite(outstanding) && outstanding > 0 ? Math.round(outstanding * 100) / 100 : 0;
+    if (amount !== null && debt <= 0) {
+      errors.amount = "Ödenecek kart borcu yok.";
+    } else if (amount !== null && amount - debt > 0.001) {
+      errors.amount = "Ödeme, güncel kart borcunu aşamaz.";
+    }
+
+    let date = raw.date;
+    if (date == null || date === "") {
+      date = todayStamp();
+    } else if (!isValidDateString(date)) {
+      errors.date = "Geçerli bir tarih girin.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      return { ok: false, payment: null, errors: errors };
+    }
+
+    return {
+      ok: true,
+      payment: {
+        id: createRuleId("cpay-"),
+        amount: amount,
+        date: date,
+        postedToBudget: raw.postedToBudget === true || raw.postedToBudget === "true" || raw.postedToBudget === "on"
+      },
+      errors: {}
+    };
   }
 
   function normalizeSubscription(raw, index) {
@@ -755,9 +1063,25 @@
       recovered = true;
     }
 
+    const cardResult = normalizeCreditCard(input.creditCard);
+    if (cardResult.recovered) {
+      recovered = true;
+    }
+
+    const cardItemResult = normalizeRuleList(input.cardItems, MAX_CARD_ITEMS, normalizeCardItem);
+    if (cardItemResult.recovered) {
+      recovered = true;
+      droppedItems += cardItemResult.dropped;
+    }
+
+    const cardPaymentResult = normalizeRuleList(input.cardPayments, MAX_CARD_PAYMENTS, normalizeCardPayment);
+    if (cardPaymentResult.recovered) {
+      recovered = true;
+    }
+
     const categoryResult = normalizeCategories(
       input.categories,
-      items,
+      items.concat(cardItemResult.list),
       subscriptionResult.list,
       incomeRuleResult.list
     );
@@ -795,6 +1119,16 @@
       }
     }
 
+    for (let i = 0; i < cardItemResult.list.length; i += 1) {
+      const canonical = findCategoryName(categoryResult.categories, cardItemResult.list[i].category);
+      if (canonical) {
+        cardItemResult.list[i].category = canonical;
+      } else {
+        cardItemResult.list[i].category = "Diğer";
+        recovered = true;
+      }
+    }
+
     return {
       state: {
         version: 1,
@@ -803,7 +1137,10 @@
         categories: categoryResult.categories,
         items: items,
         subscriptions: subscriptionResult.list,
-        incomeRules: incomeRuleResult.list
+        incomeRules: incomeRuleResult.list,
+        creditCard: cardResult.card,
+        cardItems: cardItemResult.list,
+        cardPayments: cardPaymentResult.list
       },
       droppedItems: droppedItems,
       recovered: recovered
@@ -874,9 +1211,15 @@
     MAX_SUBSCRIPTIONS: MAX_SUBSCRIPTIONS,
     MAX_INCOME_RULES: MAX_INCOME_RULES,
     MAX_RULE_NAME: MAX_RULE_NAME,
+    MAX_CARD_ITEMS: MAX_CARD_ITEMS,
+    MAX_CARD_PAYMENTS: MAX_CARD_PAYMENTS,
+    MAX_CARD_NAME: MAX_CARD_NAME,
+    MAX_CARD_LIMIT: MAX_CARD_LIMIT,
     DEFAULT_BUDGET: DEFAULT_BUDGET,
+    DEFAULT_CARD_NAME: DEFAULT_CARD_NAME,
     CATEGORIES: CATEGORIES.slice(),
     defaultState: defaultState,
+    defaultCreditCard: defaultCreditCard,
     safeParseJson: safeParseJson,
     normalizeState: normalizeState,
     validateItemInput: validateItemInput,
@@ -884,6 +1227,9 @@
     validateBudgetInput: validateBudgetInput,
     validateSubscriptionInput: validateSubscriptionInput,
     validateIncomeRuleInput: validateIncomeRuleInput,
+    validateCreditCardInput: validateCreditCardInput,
+    validateCardItemInput: validateCardItemInput,
+    validateCardPaymentInput: validateCardPaymentInput,
     parseBudgetInput: parseBudgetInput,
     isDefaultCategory: isDefaultCategory,
     todayStamp: todayStamp,

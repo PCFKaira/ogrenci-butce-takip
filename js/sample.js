@@ -239,6 +239,95 @@
     ];
   }
 
+  function sampleCreditCard() {
+    return {
+      name: "Bankkart Genç",
+      limit: 5000,
+      statementDay: 15,
+      dueDay: 25
+    };
+  }
+
+  function sampleCardItems(now) {
+    const date = now instanceof Date ? now : new Date();
+    const year = date.getFullYear();
+    const monthIndex = date.getMonth();
+    const today = date.getDate();
+    const templates = [
+      { slug: "acil-market", category: "Yemek", note: "Acil market alışverişi", amount: 186.5, day: 10 },
+      { slug: "ulasim", category: "Ulaşım", note: "Şehirlerarası otobüs", amount: 420, day: 13 }
+    ];
+    const items = [];
+    for (let i = 0; i < templates.length; i += 1) {
+      const template = templates[i];
+      if (template.day > today) {
+        continue;
+      }
+      items.push({
+        id: sampleId(year, monthIndex, template.slug),
+        category: template.category,
+        note: template.note,
+        amount: template.amount,
+        date: stampFor(year, monthIndex, template.day)
+      });
+    }
+    return items;
+  }
+
+  function mergeSampleCard(currentCard, currentCardItems, categories, now) {
+    const allowed = Array.isArray(categories) && categories.length ? categories : storage.CATEGORIES;
+    const card = currentCard && typeof currentCard === "object" ? currentCard : null;
+    const items = Array.isArray(currentCardItems) ? currentCardItems.slice() : [];
+    let addedCardItems = 0;
+    let cardUpdated = false;
+    let nextCard = card;
+
+    const limitUnset = !card || !Number.isFinite(card.limit) || card.limit <= 0;
+    if (limitUnset && storage && typeof storage.validateCreditCardInput === "function") {
+      const result = storage.validateCreditCardInput(sampleCreditCard());
+      if (result.ok && result.card) {
+        nextCard = result.card;
+        cardUpdated = true;
+      }
+    }
+
+    if (storage && typeof storage.validateCardItemInput === "function") {
+      const seen = existingIdMap(items);
+      const samples = sampleCardItems(now);
+      for (let i = 0; i < samples.length; i += 1) {
+        const raw = samples[i];
+        if (seen[raw.id]) {
+          continue;
+        }
+        if (items.length >= (storage.MAX_CARD_ITEMS || 300)) {
+          break;
+        }
+        const result = storage.validateCardItemInput(
+          {
+            amount: raw.amount,
+            category: raw.category,
+            note: raw.note,
+            date: raw.date
+          },
+          raw.id,
+          allowed
+        );
+        if (result.ok && result.item) {
+          items.push(result.item);
+          seen[result.item.id] = true;
+          addedCardItems += 1;
+        }
+      }
+    }
+
+    return {
+      creditCard: nextCard,
+      cardItems: items,
+      addedCardItems: addedCardItems,
+      cardUpdated: cardUpdated
+    };
+  }
+
   function mergeSampleRules(currentSubscriptions, currentIncomeRules, categories) {
     const allowed = Array.isArray(categories) && categories.length ? categories : storage.CATEGORIES;
     const subscriptions = Array.isArray(currentSubscriptions) ? currentSubscriptions.slice() : [];
@@ -307,6 +396,7 @@
     buildSampleItems: buildSampleItems,
     mergeSampleItems: mergeSampleItems,
     mergeSampleRules: mergeSampleRules,
+    mergeSampleCard: mergeSampleCard,
     describeStatus: describeStatus
   };
 })(window);

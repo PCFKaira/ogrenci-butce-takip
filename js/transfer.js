@@ -1,10 +1,10 @@
 (function (global) {
   const storage = global.BudgetStorage;
-  const CSV_HEADERS = ["id", "tur", "kategori", "aciklama", "tutar", "tarih"];
+  const CSV_HEADERS = ["id", "tur", "kategori", "aciklama", "tutar", "tarih", "odeme"];
   const FORMULA_PREFIX = /^[\t\r\n ]*[=+\-@]/;
 
   function maxRawLength() {
-    return storage && Number.isFinite(storage.MAX_RAW_LENGTH) ? storage.MAX_RAW_LENGTH : 512000;
+    return storage && Number.isFinite(storage.MAX_RAW_LENGTH) ? storage.MAX_RAW_LENGTH : 768000;
   }
 
   function todayStamp() {
@@ -90,7 +90,24 @@
           csvCell(item.category),
           csvCell(item.note),
           csvCell(item.amount),
-          csvCell(item.date || "")
+          csvCell(item.date || ""),
+          csvCell(item.source === "card-payment" ? "kart-odeme" : "nakit")
+        ].join(",")
+      );
+    }
+
+    const cardItems = Array.isArray(snapshot.cardItems) ? snapshot.cardItems : [];
+    for (let i = 0; i < cardItems.length; i += 1) {
+      const item = cardItems[i] || {};
+      lines.push(
+        [
+          csvCell(item.id),
+          csvCell("gider"),
+          csvCell(item.category),
+          csvCell(item.note),
+          csvCell(item.amount),
+          csvCell(item.date || ""),
+          csvCell("kredi-karti")
         ].join(",")
       );
     }
@@ -113,6 +130,9 @@
       Object.prototype.hasOwnProperty.call(value, "categories") ||
       Object.prototype.hasOwnProperty.call(value, "subscriptions") ||
       Object.prototype.hasOwnProperty.call(value, "incomeRules") ||
+      Object.prototype.hasOwnProperty.call(value, "creditCard") ||
+      Object.prototype.hasOwnProperty.call(value, "cardItems") ||
+      Object.prototype.hasOwnProperty.call(value, "cardPayments") ||
       Object.prototype.hasOwnProperty.call(value, "version")
     );
   }
@@ -171,6 +191,26 @@
         droppedItems: 0,
         recovered: false,
         error: "Yedekteki gelir kuralı listesi geçersiz."
+      };
+    }
+
+    if (parsed.value.cardItems != null && !Array.isArray(parsed.value.cardItems)) {
+      return {
+        ok: false,
+        state: null,
+        droppedItems: 0,
+        recovered: false,
+        error: "Yedekteki kart harcama listesi geçersiz."
+      };
+    }
+
+    if (parsed.value.cardPayments != null && !Array.isArray(parsed.value.cardPayments)) {
+      return {
+        ok: false,
+        state: null,
+        droppedItems: 0,
+        recovered: false,
+        error: "Yedekteki kart ödeme listesi geçersiz."
       };
     }
 

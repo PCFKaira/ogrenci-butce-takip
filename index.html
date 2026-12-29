@@ -227,6 +227,134 @@
       </form>
     </section>
 
+    <section class="card credit-card-panel" aria-labelledby="credit-card-title">
+      <div class="plan-head">
+        <div class="plan-head-copy">
+          <h2 id="credit-card-title">Kredi Kartı ve Ekstre</h2>
+          <p id="credit-card-caption" class="muted">Kart limiti, kullanılan limit ve ekstre borcu nakit kalan bakiyeden ayrı tutulur.</p>
+        </div>
+      </div>
+      <p id="credit-card-name" class="credit-card-name">Kredi Kartı</p>
+      <div class="grid kpis credit-kpis" aria-label="Kredi kartı özeti">
+        <article class="card kpi">
+          <span class="kpi-label">Toplam limit</span>
+          <strong id="kpi-card-limit" class="kpi-value">0 ₺</strong>
+        </article>
+        <article class="card kpi" id="kpi-card-used-card">
+          <span class="kpi-label">Kullanılan limit</span>
+          <strong id="kpi-card-used" class="kpi-value">0 ₺</strong>
+        </article>
+        <article class="card kpi" id="kpi-card-available-card">
+          <span class="kpi-label">Kalan kullanılabilir</span>
+          <strong id="kpi-card-available" class="kpi-value">0 ₺</strong>
+        </article>
+        <article class="card kpi" id="kpi-card-debt-card">
+          <span class="kpi-label">Güncel ekstre borcu</span>
+          <strong id="kpi-card-debt" class="kpi-value">0 ₺</strong>
+        </article>
+      </div>
+      <p id="credit-card-detail" class="kpi-detail">Kart ayarları kaydedilince kesim ve son ödeme günü burada görünür.</p>
+      <div id="card-threshold" class="budget-threshold" data-level="unset">
+        <div class="budget-threshold-head">
+          <span id="card-badge" class="status-badge" data-level="unset">Limit yok</span>
+          <p id="card-usage" class="budget-usage">Doluluk: —</p>
+        </div>
+        <div
+          id="card-meter"
+          class="budget-meter"
+          role="meter"
+          aria-labelledby="card-usage"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+          aria-valuetext="Doluluk: — · Limit yok"
+        >
+          <div id="card-meter-fill" class="budget-meter-fill"></div>
+        </div>
+        <p id="card-alert" class="budget-alert" data-level="unset" role="status">Kart limiti girilmedi. Limit kaydedince doluluk burada görünür.</p>
+      </div>
+      <form id="credit-card-form" class="rule-form no-print" novalidate>
+        <h3 id="credit-card-form-title">Kart ayarları</h3>
+        <div class="rule-form-grid">
+          <div class="field">
+            <label for="card-name">Kart adı</label>
+            <input id="card-name" name="name" type="text" maxlength="80" autocomplete="off" placeholder="Bankkart Genç / Kredi Kartı" aria-describedby="err-card-name" />
+            <p id="err-card-name" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="card-limit">Toplam limit (₺)</label>
+            <input id="card-limit" name="limit" type="text" inputmode="decimal" maxlength="16" autocomplete="off" aria-describedby="err-card-limit" />
+            <p id="err-card-limit" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="card-statement-day">Hesap kesim günü</label>
+            <select id="card-statement-day" name="statementDay" aria-describedby="err-card-statement-day"></select>
+            <p id="err-card-statement-day" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="card-due-day">Son ödeme günü</label>
+            <select id="card-due-day" name="dueDay" aria-describedby="err-card-due-day"></select>
+            <p id="err-card-due-day" class="field-error" hidden></p>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" id="btn-save-card">Kartı kaydet</button>
+        </div>
+        <p id="credit-card-status" class="form-status" role="status"></p>
+      </form>
+
+      <div class="statement-panel">
+        <div class="plan-head">
+          <div class="plan-head-copy">
+            <h3 id="statement-title">Ekstre</h3>
+            <p id="statement-caption" class="muted">Seçili ekstre dönemine ait kart harcamaları.</p>
+          </div>
+          <div class="month-picker">
+            <button type="button" id="btn-statement-prev" class="btn-secondary" aria-label="Önceki ekstre dönemi">Önceki</button>
+            <div class="month-picker-field">
+              <label for="statement-period-select">Dönem</label>
+              <select id="statement-period-select" aria-describedby="statement-caption"></select>
+            </div>
+            <button type="button" id="btn-statement-next" class="btn-secondary" aria-label="Sonraki ekstre dönemi">Sonraki</button>
+          </div>
+        </div>
+        <div id="statement-empty" class="empty-state" role="status">
+          <p id="statement-empty-text" class="empty-state-text">Bu ekstre döneminde kart harcaması yok. Nakit yetmediğinde gideri kredi kartı olarak işleyebilir veya örnek veri yükleyebilirsiniz.</p>
+          <div class="empty-state-actions">
+            <button type="button" id="btn-load-sample-card">Örnek veri yükle</button>
+            <button type="button" id="btn-card-add" class="btn-secondary">Kart harcaması ekle</button>
+          </div>
+        </div>
+        <ul id="statement-list" class="tx-list" aria-labelledby="statement-title" hidden></ul>
+      </div>
+
+      <form id="card-pay-form" class="rule-form no-print" novalidate>
+        <h3 id="card-pay-title">Ekstre öde / Borç öde</h3>
+        <p class="muted">Kısmi veya tam ödeme girin. Ödeme kart borcunu düşürür; istenirse ana bütçeye gider yazılır.</p>
+        <div class="rule-form-grid">
+          <div class="field">
+            <label for="card-pay-amount">Ödeme tutarı (₺)</label>
+            <input id="card-pay-amount" name="amount" type="text" inputmode="decimal" maxlength="16" autocomplete="off" aria-describedby="err-card-pay-amount" />
+            <p id="err-card-pay-amount" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="card-pay-date">Ödeme tarihi</label>
+            <input id="card-pay-date" name="date" type="date" aria-describedby="err-card-pay-date" />
+            <p id="err-card-pay-date" class="field-error" hidden></p>
+          </div>
+        </div>
+        <label class="choice">
+          <input id="card-pay-budget" name="postedToBudget" type="checkbox" />
+          Ödemeyi ana bütçeye gider olarak işle
+        </label>
+        <div class="form-actions">
+          <button type="button" id="btn-card-pay-full" class="btn-secondary">Tamamını yaz</button>
+          <button type="submit" id="btn-card-pay">Ekstre öde / Borç öde</button>
+        </div>
+        <p id="card-pay-status" class="form-status" role="status"></p>
+      </form>
+    </section>
+
     <section class="grid two-col">
       <article class="card form-card no-print">
         <h2 id="form-title">İşlem Ekle</h2>
@@ -245,6 +373,22 @@
               </label>
             </div>
             <p id="err-type" class="field-error" hidden></p>
+          </fieldset>
+
+          <fieldset class="type-fieldset" id="pay-method-fieldset">
+            <legend>Ödeme yöntemi</legend>
+            <div class="type-options">
+              <label class="choice">
+                <input type="radio" name="paymentMethod" value="cash" checked />
+                Nakit/Banka
+              </label>
+              <label class="choice">
+                <input type="radio" name="paymentMethod" value="card" />
+                Kredi Kartı
+              </label>
+            </div>
+            <p class="muted pay-method-hint">Nakit yetmezse veya acil durumda harcamayı kredi kartı olarak işleyin. Kart harcaması nakit bakiyeden düşmez.</p>
+            <p id="err-payment-method" class="field-error" hidden></p>
           </fieldset>
 
           <div class="field">
@@ -498,7 +642,7 @@
         <p id="err-import" class="field-error" hidden></p>
       </div>
       <div class="transfer-reset">
-        <p class="muted">Sıfırlama işlemleri, özel kategorileri, üyelikleri, gelir kurallarını ve aylık bütçeyi varsayılana döndürür. Tema tercihi korunur.</p>
+        <p class="muted">Sıfırlama işlemleri, özel kategorileri, üyelikleri, gelir kurallarını, kredi kartı kayıtlarını ve aylık bütçeyi varsayılana döndürür. Tema tercihi korunur.</p>
         <button type="button" id="btn-reset-data" class="btn-danger">Tüm veriyi sıfırla</button>
       </div>
     </section>
@@ -534,6 +678,7 @@
   <script src="js/sample.js"></script>
   <script src="js/subscriptions.js"></script>
   <script src="js/income-plan.js"></script>
+  <script src="js/credit-card.js"></script>
   <script src="js/transfer.js"></script>
   <script src="js/shortcuts.js"></script>
   <script src="app.js"></script>
