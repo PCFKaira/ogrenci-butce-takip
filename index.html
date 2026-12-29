@@ -204,6 +204,53 @@
       </article>
     </section>
 
+    <section class="card trend-card" aria-labelledby="trend-title">
+      <div class="trend-head">
+        <div class="trend-head-copy">
+          <h2 id="trend-title">Harcama Trendi</h2>
+          <p id="trend-caption" class="muted">Seçilen ayın günlük giderleri ve güncel aya kadar son 6 ayın gelir-gider karşılaştırması.</p>
+        </div>
+        <div class="month-picker">
+          <button type="button" id="btn-month-prev" class="btn-secondary" aria-label="Önceki ay">Önceki</button>
+          <div class="month-picker-field">
+            <label for="month-select">Ay</label>
+            <select id="month-select" aria-describedby="trend-caption"></select>
+          </div>
+          <button type="button" id="btn-month-next" class="btn-secondary" aria-label="Sonraki ay">Sonraki</button>
+        </div>
+      </div>
+      <p id="trend-empty" class="empty-state">Henüz gelir veya gider yok. Kayıt eklediğinizde günlük ve aylık trend burada görünür.</p>
+      <div id="trend-panel" class="trend-panel" hidden>
+        <div class="trend-block">
+          <h3 id="daily-trend-heading">Günlük gider</h3>
+          <p id="daily-trend-empty" class="empty-state" hidden></p>
+          <div id="daily-trend-wrap" class="trend-chart-wrap">
+            <svg
+              id="daily-trend-chart"
+              class="trend-chart"
+              viewBox="0 0 640 220"
+              role="img"
+              aria-labelledby="daily-trend-title daily-trend-desc"
+            ></svg>
+          </div>
+        </div>
+        <div class="trend-block">
+          <h3 id="monthly-trend-heading">Aylık gelir-gider</h3>
+          <div class="trend-chart-wrap">
+            <svg
+              id="monthly-trend-chart"
+              class="trend-chart"
+              viewBox="0 0 640 220"
+              role="img"
+              aria-labelledby="monthly-trend-title monthly-trend-desc"
+            ></svg>
+          </div>
+        </div>
+        <ul id="trend-legend" class="trend-legend" aria-label="Trend renkleri"></ul>
+        <p id="trend-desc" class="visually-hidden"></p>
+      </div>
+    </section>
+
     <section class="card" aria-labelledby="tx-list-title">
       <h2 id="tx-list-title">İşlemler</h2>
       <p id="empty-state" class="empty-state">Henüz işlem yok. Gelir veya gider eklemek için formu kullanın.</p>
@@ -220,6 +267,7 @@
   <script src="js/list.js"></script>
   <script src="js/summary.js"></script>
   <script src="js/chart.js"></script>
+  <script src="js/trend.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

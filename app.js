@@ -46,13 +46,26 @@
   const chartSvg = document.getElementById("category-chart");
   const chartLegend = document.getElementById("chart-legend");
   const chartDesc = document.getElementById("chart-desc");
+  const trendCaption = document.getElementById("trend-caption");
+  const trendEmpty = document.getElementById("trend-empty");
+  const trendPanel = document.getElementById("trend-panel");
+  const dailyTrendEmpty = document.getElementById("daily-trend-empty");
+  const dailyTrendWrap = document.getElementById("daily-trend-wrap");
+  const dailyTrendSvg = document.getElementById("daily-trend-chart");
+  const monthlyTrendSvg = document.getElementById("monthly-trend-chart");
+  const trendLegend = document.getElementById("trend-legend");
+  const trendDesc = document.getElementById("trend-desc");
+  const monthSelect = document.getElementById("month-select");
+  const monthPrevButton = document.getElementById("btn-month-prev");
+  const monthNextButton = document.getElementById("btn-month-next");
   const storage = window.BudgetStorage;
   const listApi = window.BudgetList;
   const categoryApi = window.BudgetCategories;
   const summaryApi = window.BudgetSummary;
   const chartApi = window.BudgetChart;
+  const trendApi = window.BudgetTrend;
 
-  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi || !chartApi) {
+  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi || !chartApi || !trendApi) {
     return;
   }
 
@@ -65,6 +78,7 @@
   let editingId = null;
   let pendingUndo = null;
   let undoTimer = 0;
+  let selectedMonth = trendApi.currentMonthPrefix();
   const UNDO_MS = 8000;
   const fieldErrors = {
     type: document.getElementById("err-type"),
@@ -236,6 +250,7 @@
     renderCategories();
     renderTransactionList();
     renderCategoryChart();
+    renderSpendingTrend();
   }
 
   function renderCategoryChart() {
@@ -250,6 +265,37 @@
       },
       state.items
     );
+  }
+
+  function renderSpendingTrend() {
+    const result = trendApi.renderTrend(
+      {
+        caption: trendCaption,
+        empty: trendEmpty,
+        panel: trendPanel,
+        dailyEmpty: dailyTrendEmpty,
+        dailyWrap: dailyTrendWrap,
+        dailySvg: dailyTrendSvg,
+        monthlySvg: monthlyTrendSvg,
+        legend: trendLegend,
+        desc: trendDesc,
+        monthSelect: monthSelect
+      },
+      state.items,
+      selectedMonth
+    );
+    if (result && trendApi.isValidMonthPrefix(result.month)) {
+      selectedMonth = result.month;
+    }
+  }
+
+  function applySelectedMonth(nextMonth, announce) {
+    const normalized = trendApi.normalizeMonthPrefix(nextMonth);
+    selectedMonth = normalized;
+    renderSpendingTrend();
+    if (announce) {
+      setBanner("Durum: " + trendApi.monthLabelFromPrefix(selectedMonth) + " trendi gösteriliyor. " + dataStatusText(), "info");
+    }
   }
 
   function renderTransactionList() {
@@ -770,6 +816,24 @@
 
   if (undoButton) {
     undoButton.addEventListener("click", handleUndo);
+  }
+
+  if (monthSelect) {
+    monthSelect.addEventListener("change", function () {
+      applySelectedMonth(monthSelect.value, true);
+    });
+  }
+
+  if (monthPrevButton) {
+    monthPrevButton.addEventListener("click", function () {
+      applySelectedMonth(trendApi.shiftMonthPrefix(selectedMonth, -1), true);
+    });
+  }
+
+  if (monthNextButton) {
+    monthNextButton.addEventListener("click", function () {
+      applySelectedMonth(trendApi.shiftMonthPrefix(selectedMonth, 1), true);
+    });
   }
 
   renderStoredSummary();
