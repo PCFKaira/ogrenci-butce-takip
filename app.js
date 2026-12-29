@@ -9,8 +9,15 @@
   const kpiDaily = document.getElementById("kpi-daily");
   const kpiMonth = document.getElementById("kpi-month");
   const kpiDetail = document.getElementById("kpi-detail");
+  const kpiExpenseCard = document.getElementById("kpi-expense-card");
   const kpiBalanceCard = document.getElementById("kpi-balance-card");
   const kpiDailyCard = document.getElementById("kpi-daily-card");
+  const budgetThreshold = document.getElementById("budget-threshold");
+  const budgetBadge = document.getElementById("budget-badge");
+  const budgetUsage = document.getElementById("budget-usage");
+  const budgetMeter = document.getElementById("budget-meter");
+  const budgetMeterFill = document.getElementById("budget-meter-fill");
+  const budgetAlert = document.getElementById("budget-alert");
   const budgetForm = document.getElementById("budget-form");
   const budgetInput = document.getElementById("budget-amount");
   const budgetError = document.getElementById("err-budget");
@@ -199,11 +206,23 @@
         daily: kpiDaily,
         month: kpiMonth,
         detail: kpiDetail,
+        expenseCard: kpiExpenseCard,
         balanceCard: kpiBalanceCard,
         dailyCard: kpiDailyCard
       },
       summary,
       formatMoney
+    );
+    summaryApi.renderThreshold(
+      {
+        wrap: budgetThreshold,
+        badge: budgetBadge,
+        usage: budgetUsage,
+        meter: budgetMeter,
+        fill: budgetMeterFill,
+        alert: budgetAlert
+      },
+      summary
     );
     syncBudgetInput();
 

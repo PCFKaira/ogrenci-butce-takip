@@ -34,7 +34,7 @@
           <span class="kpi-label">Aylık Bütçe</span>
           <strong id="kpi-budget" class="kpi-value">0 ₺</strong>
         </article>
-        <article class="card kpi">
+        <article class="card kpi" id="kpi-expense-card">
           <span class="kpi-label">Bu Ay Gider</span>
           <strong id="kpi-expense" class="kpi-value">0 ₺</strong>
         </article>
@@ -48,6 +48,25 @@
         </article>
       </div>
       <p id="kpi-detail" class="kpi-detail">Bu ay gelir ve kalan gün bilgisi burada görünür.</p>
+      <div id="budget-threshold" class="budget-threshold" data-level="ok">
+        <div class="budget-threshold-head">
+          <span id="budget-badge" class="status-badge" data-level="ok">Normal</span>
+          <p id="budget-usage" class="budget-usage">Kullanım: %0</p>
+        </div>
+        <div
+          id="budget-meter"
+          class="budget-meter"
+          role="meter"
+          aria-labelledby="budget-usage"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+          aria-valuetext="Kullanım: %0 · Normal"
+        >
+          <div id="budget-meter-fill" class="budget-meter-fill"></div>
+        </div>
+        <p id="budget-alert" class="budget-alert" data-level="ok" role="status">Bütçe kullanımı normal aralıkta.</p>
+      </div>
       <form id="budget-form" class="budget-form" novalidate>
         <div class="field">
           <label for="budget-amount">Aylık bütçeyi ayarla (₺)</label>

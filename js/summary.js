@@ -83,6 +83,7 @@
     const remaining = roundMoney(safeBudget + income - expense);
     const daysLeft = daysLeftInMonth(now);
     const daily = remaining > 0 ? Math.round(remaining / daysLeft) : 0;
+    const threshold = thresholdStatus(expense, safeBudget);
 
     return {
       budget: roundMoney(safeBudget),
@@ -93,7 +94,85 @@
       daysLeft: daysLeft,
       counted: counted,
       monthLabel: monthLabel(now),
-      prefix: prefix
+      prefix: prefix,
+      usageRatio: threshold.ratio,
+      usagePercent: threshold.percent,
+      thresholdLevel: threshold.level
+    };
+  }
+
+  function thresholdStatus(expense, budget) {
+    const safeExpense = Number.isFinite(expense) && expense > 0 ? roundMoney(expense) : 0;
+    const safeBudget = Number.isFinite(budget) && budget > 0 ? roundMoney(budget) : 0;
+    let ratio = 0;
+    let level = "ok";
+
+    if (safeBudget <= 0) {
+      if (safeExpense > 0) {
+        ratio = 1;
+        level = "over";
+      } else {
+        level = "unset";
+      }
+    } else {
+      ratio = safeExpense / safeBudget;
+      if (!Number.isFinite(ratio) || ratio < 0) {
+        ratio = 0;
+      }
+    }
+
+    const percent = Math.round(ratio * 1000) / 10;
+    const safePercent = Number.isFinite(percent) ? percent : 0;
+    if (safeBudget > 0) {
+      if (ratio >= 1 || safePercent >= 100) {
+        level = "over";
+      } else if (ratio >= 0.8 || safePercent >= 80) {
+        level = "warn";
+      }
+    }
+
+    return {
+      ratio: ratio,
+      percent: safePercent,
+      level: level
+    };
+  }
+
+  function formatPercent(value) {
+    const amount = Number.isFinite(value) ? value : 0;
+    return "%" + amount.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  }
+
+  function thresholdCopy(summary) {
+    const data = summary && typeof summary === "object" ? summary : summarizeMonth([], 0);
+    const level = data.thresholdLevel || "ok";
+    const percentText = formatPercent(data.usagePercent);
+
+    if (level === "unset") {
+      return {
+        badge: "Bütçe yok",
+        usage: "Kullanım: —",
+        alert: "Aylık bütçe 0. Gider eklenince aşım sayılır."
+      };
+    }
+    if (level === "over") {
+      return {
+        badge: "Aşım %100",
+        usage: "Kullanım: " + percentText,
+        alert: "Aşım: Bu ay giderler aylık bütçeyi aştı (" + percentText + ")."
+      };
+    }
+    if (level === "warn") {
+      return {
+        badge: "Uyarı %80",
+        usage: "Kullanım: " + percentText,
+        alert: "Uyarı: Bu ay bütçenin " + percentText + " kadarı kullanıldı. %80 eşiği aşıldı."
+      };
+    }
+    return {
+      badge: "Normal",
+      usage: "Kullanım: " + percentText,
+      alert: "Bütçe kullanımı normal aralıkta (" + percentText + ")."
     };
   }
 
@@ -128,6 +207,41 @@
     if (targets.dailyCard) {
       targets.dailyCard.dataset.tone = data.remaining <= 0 ? "empty" : "ok";
     }
+    if (targets.expenseCard) {
+      const level = data.thresholdLevel || "ok";
+      targets.expenseCard.dataset.tone = level === "over" ? "negative" : level === "warn" ? "warn" : "ok";
+    }
+  }
+
+  function renderThreshold(nodes, summary) {
+    const data = summary && typeof summary === "object" ? summary : summarizeMonth([], 0);
+    const targets = nodes && typeof nodes === "object" ? nodes : {};
+    const copy = thresholdCopy(data);
+    const level = data.thresholdLevel || "ok";
+    const percent = Number.isFinite(data.usagePercent) ? data.usagePercent : 0;
+    const fillWidth = Math.max(0, Math.min(100, percent));
+
+    setText(targets.badge, copy.badge);
+    setText(targets.usage, copy.usage);
+    setText(targets.alert, copy.alert);
+
+    if (targets.badge) {
+      targets.badge.dataset.level = level;
+    }
+    if (targets.wrap) {
+      targets.wrap.dataset.level = level;
+    }
+    if (targets.alert) {
+      targets.alert.dataset.level = level;
+    }
+    if (targets.meter) {
+      const meterNow = Math.max(0, Math.min(100, Math.round(percent)));
+      targets.meter.setAttribute("aria-valuenow", String(meterNow));
+      targets.meter.setAttribute("aria-valuetext", copy.usage + " · " + copy.badge);
+    }
+    if (targets.fill) {
+      targets.fill.style.width = String(fillWidth) + "%";
+    }
   }
 
   global.BudgetSummary = {
@@ -135,6 +249,8 @@
     monthLabel: monthLabel,
     daysLeftInMonth: daysLeftInMonth,
     summarizeMonth: summarizeMonth,
-    renderKpis: renderKpis
+    thresholdStatus: thresholdStatus,
+    renderKpis: renderKpis,
+    renderThreshold: renderThreshold
   };
 })(window);
