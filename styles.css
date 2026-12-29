@@ -191,7 +191,8 @@ button:disabled {
 button:focus-visible,
 .skip-link:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+input[type="file"]:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
@@ -769,6 +770,56 @@ select:focus-visible {
   min-width: 0;
 }
 
+.transfer-card {
+  min-width: 0;
+  align-content: start;
+}
+
+.transfer-actions,
+.transfer-reset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.transfer-reset {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.transfer-reset .muted {
+  overflow-wrap: anywhere;
+}
+
+.transfer-import {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.transfer-import label {
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.transfer-import input[type="file"] {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.transfer-import input[type="file"][aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
 .tx-form {
   display: grid;
   gap: 12px;
@@ -1007,7 +1058,8 @@ select:focus-visible {
 .trend-chart-wrap[hidden],
 #btn-cancel-edit[hidden],
 #filter-empty[hidden],
-#err-filter-date[hidden] {
+#err-filter-date[hidden],
+#err-import[hidden] {
   display: none;
 }
 
@@ -1192,7 +1244,9 @@ select:focus-visible {
   }
 
   .sample-actions button,
-  .empty-state-actions button {
+  .empty-state-actions button,
+  .transfer-actions button,
+  .transfer-reset button {
     width: 100%;
   }
 }

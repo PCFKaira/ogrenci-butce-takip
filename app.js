@@ -73,6 +73,12 @@
   const filterDateError = document.getElementById("err-filter-date");
   const filterEmpty = document.getElementById("filter-empty");
   const clearFiltersButton = document.getElementById("btn-clear-filters");
+  const transferStatus = document.getElementById("transfer-status");
+  const exportJsonButton = document.getElementById("btn-export-json");
+  const exportCsvButton = document.getElementById("btn-export-csv");
+  const importJsonInput = document.getElementById("import-json");
+  const importError = document.getElementById("err-import");
+  const resetDataButton = document.getElementById("btn-reset-data");
   const storage = window.BudgetStorage;
   const listApi = window.BudgetList;
   const categoryApi = window.BudgetCategories;
@@ -81,8 +87,9 @@
   const trendApi = window.BudgetTrend;
   const filterApi = window.BudgetFilters;
   const sampleApi = window.BudgetSample;
+  const transferApi = window.BudgetTransfer;
 
-  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi || !chartApi || !trendApi || !filterApi || !sampleApi) {
+  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi || !chartApi || !trendApi || !filterApi || !sampleApi || !transferApi) {
     return;
   }
 
@@ -568,6 +575,201 @@
     }
   }
 
+  function setTransferStatus(message) {
+    if (transferStatus) {
+      transferStatus.textContent = message || "";
+    }
+  }
+
+  function clearImportError() {
+    if (importError) {
+      importError.hidden = true;
+      importError.textContent = "";
+    }
+    if (importJsonInput) {
+      importJsonInput.removeAttribute("aria-invalid");
+    }
+  }
+
+  function showImportError(message) {
+    if (importError) {
+      importError.hidden = false;
+      importError.textContent = message;
+    }
+    if (importJsonInput) {
+      importJsonInput.setAttribute("aria-invalid", "true");
+    }
+    setTransferStatus(message);
+  }
+
+  function resetImportInput() {
+    if (importJsonInput) {
+      importJsonInput.value = "";
+    }
+  }
+
+  function cloneSnapshot(source) {
+    const base = source && typeof source === "object" ? source : snapshotState();
+    return {
+      version: 1,
+      budget: base.budget,
+      theme: base.theme,
+      categories: Array.isArray(base.categories) ? base.categories.slice() : storage.CATEGORIES.slice(),
+      items: Array.isArray(base.items) ? base.items.slice() : []
+    };
+  }
+
+  function showStateUndo(previousState, message) {
+    pendingUndo = {
+      mode: "restore-state",
+      state: cloneSnapshot(previousState)
+    };
+    if (undoText) {
+      undoText.textContent = message;
+    }
+    if (undoBar) {
+      undoBar.hidden = false;
+    }
+    clearUndoTimer();
+    undoTimer = window.setTimeout(function () {
+      hideUndoBar();
+    }, UNDO_MS);
+    if (undoButton && typeof undoButton.focus === "function") {
+      undoButton.focus();
+    }
+  }
+
+  function applyImportedOrResetState(nextState) {
+    const normalized = storage.normalizeState(nextState);
+    if (!persistSnapshot(normalized.state)) {
+      return false;
+    }
+    hideUndoBar();
+    if (editingId) {
+      setEditMode(null);
+    }
+    listFilters = filterApi.defaultFilters();
+    filterApi.writeFilters(filterNodes, listFilters);
+    selectedMonth = trendApi.currentMonthPrefix();
+    applyTheme(normalized.state.theme, false);
+    renderStoredSummary();
+    return true;
+  }
+
+  function exportJsonBackup() {
+    const built = transferApi.buildJsonExport(snapshotState());
+    if (!built.ok) {
+      setTransferStatus(built.error || "JSON yedek hazırlanamadı.");
+      setBanner("Durum: JSON dışa aktarılamadı.", "warn");
+      return;
+    }
+    if (!transferApi.downloadText(built.filename, "application/json;charset=utf-8", built.text)) {
+      setTransferStatus("JSON dosyası indirilemedi.");
+      setBanner("Durum: JSON dışa aktarılamadı.", "warn");
+      return;
+    }
+    setTransferStatus("JSON yedek indirildi: " + built.filename);
+    setBanner("Durum: JSON yedek dışa aktarıldı. " + dataStatusText(), "info");
+  }
+
+  function exportCsvBackup() {
+    const built = transferApi.buildCsvExport(snapshotState());
+    if (!built.ok) {
+      setTransferStatus(built.error || "CSV dışa aktarma hazırlanamadı.");
+      setBanner("Durum: CSV dışa aktarılamadı.", "warn");
+      return;
+    }
+    if (!transferApi.downloadText(built.filename, "text/csv;charset=utf-8", built.text)) {
+      setTransferStatus("CSV dosyası indirilemedi.");
+      setBanner("Durum: CSV dışa aktarılamadı.", "warn");
+      return;
+    }
+    setTransferStatus("CSV dosyası indirildi: " + built.filename);
+    setBanner("Durum: CSV dışa aktarıldı. " + dataStatusText(), "info");
+  }
+
+  function handleJsonImport() {
+    clearImportError();
+    const file = importJsonInput && importJsonInput.files ? importJsonInput.files[0] : null;
+    if (!file) {
+      return;
+    }
+
+    const check = transferApi.validateImportFile(file);
+    if (!check.ok) {
+      showImportError(check.error || "JSON dosyası geçersiz.");
+      setBanner("Durum: JSON içe aktarılamadı.", "warn");
+      resetImportInput();
+      return;
+    }
+
+    transferApi.readFileAsText(file).then(function (readResult) {
+      resetImportInput();
+      if (!readResult || !readResult.ok) {
+        showImportError((readResult && readResult.error) || "JSON dosyası okunamadı.");
+        setBanner("Durum: JSON içe aktarılamadı.", "warn");
+        return;
+      }
+
+      const parsed = transferApi.parseImportText(readResult.text);
+      if (!parsed.ok || !parsed.state) {
+        showImportError(parsed.error || "JSON yedek doğrulanamadı.");
+        setBanner("Durum: JSON içe aktarılamadı; mevcut veri korundu.", "warn");
+        return;
+      }
+
+      const confirmed = window.confirm(
+        "Mevcut kayıtlar seçilen JSON yedekle değiştirilsin mi? Bu işlem geri alınabilir."
+      );
+      if (!confirmed) {
+        setTransferStatus("JSON içe aktarma iptal edildi.");
+        setBanner("Durum: JSON içe aktarma iptal edildi. " + dataStatusText(), "info");
+        return;
+      }
+
+      const previous = cloneSnapshot(state);
+      if (!applyImportedOrResetState(parsed.state)) {
+        setTransferStatus("JSON yedek kaydedilemedi.");
+        setBanner("Durum: JSON içe aktarılamadı.", "warn");
+        return;
+      }
+
+      const message = transferApi.describeImport(parsed);
+      showStateUndo(previous, "JSON içe aktarma uygulandı. Kısa süre içinde geri alabilirsiniz.");
+      setTransferStatus(message);
+      setBanner("Durum: " + message + " Geri almak için Geri al düğmesini kullanın.", parsed.recovered ? "warn" : "info");
+    });
+  }
+
+  function resetAllData() {
+    const confirmed = window.confirm(
+      "Tüm işlemler, özel kategoriler ve aylık bütçe sıfırlansın mı? Tema tercihi korunur. Bu işlem geri alınabilir."
+    );
+    if (!confirmed) {
+      setTransferStatus("Sıfırlama iptal edildi.");
+      setBanner("Durum: Sıfırlama iptal edildi. " + dataStatusText(), "info");
+      return;
+    }
+
+    const nextState = transferApi.buildResetState(state.theme);
+    if (!nextState) {
+      setTransferStatus("Sıfırlama hazırlanamadı.");
+      setBanner("Durum: Veri sıfırlanamadı.", "warn");
+      return;
+    }
+
+    const previous = cloneSnapshot(state);
+    if (!applyImportedOrResetState(nextState)) {
+      setTransferStatus("Sıfırlama kaydedilemedi.");
+      setBanner("Durum: Veri sıfırlanamadı.", "warn");
+      return;
+    }
+
+    showStateUndo(previous, "Tüm veri sıfırlandı. Kısa süre içinde geri alabilirsiniz.");
+    setTransferStatus("Tüm veri güvenle sıfırlandı. Tema tercihi korundu.");
+    setBanner("Durum: Tüm veri sıfırlandı. Geri almak için Geri al düğmesini kullanın.", "warn");
+  }
+
   function showBulkUndo(previousItems, message) {
     pendingUndo = {
       mode: "restore-list",
@@ -924,6 +1126,31 @@
       return;
     }
 
+    if (pendingUndo.mode === "restore-state" && pendingUndo.state) {
+      const restored = cloneSnapshot(pendingUndo.state);
+      const normalized = storage.normalizeState(restored);
+      if (!persistSnapshot(normalized.state)) {
+        setBanner("Durum: Geri alma kaydedilemedi.", "warn");
+        return;
+      }
+      hideUndoBar();
+      if (editingId) {
+        setEditMode(null);
+      }
+      listFilters = filterApi.defaultFilters();
+      filterApi.writeFilters(filterNodes, listFilters);
+      selectedMonth = trendApi.currentMonthPrefix();
+      applyTheme(normalized.state.theme, false);
+      renderStoredSummary();
+      setTransferStatus("Önceki veri geri alındı.");
+      setFormStatus("Önceki veri geri alındı.");
+      setBanner("Durum: Önceki veri geri alındı. " + dataStatusText(), "info");
+      if (resetDataButton && typeof resetDataButton.focus === "function") {
+        resetDataButton.focus();
+      }
+      return;
+    }
+
     if (pendingUndo.mode === "restore-list" && Array.isArray(pendingUndo.items)) {
       const restoredItems = pendingUndo.items.slice();
       const normalized = storage.normalizeState(snapshotState({ items: restoredItems }));
@@ -1173,6 +1400,22 @@
 
   if (clearSampleButton) {
     clearSampleButton.addEventListener("click", clearSampleData);
+  }
+
+  if (exportJsonButton) {
+    exportJsonButton.addEventListener("click", exportJsonBackup);
+  }
+
+  if (exportCsvButton) {
+    exportCsvButton.addEventListener("click", exportCsvBackup);
+  }
+
+  if (importJsonInput) {
+    importJsonInput.addEventListener("change", handleJsonImport);
+  }
+
+  if (resetDataButton) {
+    resetDataButton.addEventListener("click", resetAllData);
   }
 
   renderStoredSummary();

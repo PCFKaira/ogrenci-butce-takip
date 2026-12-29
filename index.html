@@ -319,6 +319,31 @@
       </div>
       <ul id="tx-list" class="tx-list" aria-label="İşlem listesi" hidden></ul>
     </section>
+
+    <section class="card transfer-card" aria-labelledby="transfer-title">
+      <h2 id="transfer-title">Yedekleme ve sıfırlama</h2>
+      <p class="muted">JSON yedek alın, işlemleri CSV olarak dışa aktarın, JSON yedekten geri yükleyin veya tüm veriyi güvenle sıfırlayın.</p>
+      <p id="transfer-status" class="form-status" role="status">Yedekleme hazır. Dışa aktarma mevcut kayıtları değiştirmez.</p>
+      <div class="transfer-actions">
+        <button type="button" id="btn-export-json">JSON dışa aktar</button>
+        <button type="button" id="btn-export-csv" class="btn-secondary">CSV dışa aktar</button>
+      </div>
+      <div class="transfer-import">
+        <label for="import-json">JSON içe aktar</label>
+        <input
+          id="import-json"
+          name="importJson"
+          type="file"
+          accept="application/json,.json"
+          aria-describedby="transfer-status err-import"
+        />
+        <p id="err-import" class="field-error" hidden></p>
+      </div>
+      <div class="transfer-reset">
+        <p class="muted">Sıfırlama işlemleri, özel kategorileri ve aylık bütçeyi varsayılana döndürür. Tema tercihi korunur.</p>
+        <button type="button" id="btn-reset-data" class="btn-danger">Tüm veriyi sıfırla</button>
+      </div>
+    </section>
   </main>
 
   <script src="js/storage.js"></script>
@@ -329,6 +354,7 @@
   <script src="js/trend.js"></script>
   <script src="js/filters.js"></script>
   <script src="js/sample.js"></script>
+  <script src="js/transfer.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,269 @@
+(function (global) {
+  const storage = global.BudgetStorage;
+  const CSV_HEADERS = ["id", "tur", "kategori", "aciklama", "tutar", "tarih"];
+  const FORMULA_PREFIX = /^[=+\-@]/;
+
+  function maxRawLength() {
+    return storage && Number.isFinite(storage.MAX_RAW_LENGTH) ? storage.MAX_RAW_LENGTH : 512000;
+  }
+
+  function todayStamp() {
+    if (storage && typeof storage.todayStamp === "function") {
+      return storage.todayStamp();
+    }
+    const now = new Date();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return now.getFullYear() + "-" + month + "-" + day;
+  }
+
+  function isPlainObject(value) {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      return false;
+    }
+    const proto = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null;
+  }
+
+  function stripBom(text) {
+    if (typeof text !== "string") {
+      return "";
+    }
+    return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  }
+
+  function snapshotForExport(state) {
+    if (!storage || typeof storage.normalizeState !== "function") {
+      return null;
+    }
+    return storage.normalizeState(state).state;
+  }
+
+  function buildJsonExport(state) {
+    const snapshot = snapshotForExport(state);
+    if (!snapshot) {
+      return { ok: false, text: "", error: "JSON yedek hazırlanamadı." };
+    }
+    try {
+      return {
+        ok: true,
+        text: JSON.stringify(snapshot, null, 2) + "\n",
+        filename: "ogrenci-butce-" + todayStamp() + ".json",
+        error: null
+      };
+    } catch (err) {
+      return { ok: false, text: "", error: "JSON yedek hazırlanamadı." };
+    }
+  }
+
+  function csvCell(value) {
+    let text = value == null ? "" : String(value);
+    const formula = FORMULA_PREFIX.test(text);
+    if (formula) {
+      text = "'" + text;
+    }
+    const mustQuote = formula || /[",\r\n]/.test(text);
+    if (mustQuote) {
+      text = '"' + text.replace(/"/g, '""') + '"';
+    }
+    return text;
+  }
+
+  function typeLabel(type) {
+    return type === "income" ? "gelir" : "gider";
+  }
+
+  function buildCsvExport(state) {
+    const snapshot = snapshotForExport(state);
+    if (!snapshot) {
+      return { ok: false, text: "", error: "CSV dışa aktarma hazırlanamadı." };
+    }
+
+    const lines = [CSV_HEADERS.join(",")];
+    const items = Array.isArray(snapshot.items) ? snapshot.items : [];
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i] || {};
+      lines.push(
+        [
+          csvCell(item.id),
+          csvCell(typeLabel(item.type)),
+          csvCell(item.category),
+          csvCell(item.note),
+          csvCell(item.amount),
+          csvCell(item.date || "")
+        ].join(",")
+      );
+    }
+
+    return {
+      ok: true,
+      text: "\uFEFF" + lines.join("\r\n") + "\r\n",
+      filename: "ogrenci-butce-" + todayStamp() + ".csv",
+      error: null
+    };
+  }
+
+  function looksLikeBackup(value) {
+    if (!isPlainObject(value)) {
+      return false;
+    }
+    return (
+      Object.prototype.hasOwnProperty.call(value, "items") ||
+      Object.prototype.hasOwnProperty.call(value, "budget") ||
+      Object.prototype.hasOwnProperty.call(value, "categories") ||
+      Object.prototype.hasOwnProperty.call(value, "version")
+    );
+  }
+
+  function parseImportText(raw) {
+    if (!storage || typeof storage.safeParseJson !== "function" || typeof storage.normalizeState !== "function") {
+      return { ok: false, state: null, droppedItems: 0, recovered: false, error: "İçe aktarma katmanı hazır değil." };
+    }
+
+    const text = stripBom(typeof raw === "string" ? raw : "");
+    const parsed = storage.safeParseJson(text);
+    if (!parsed.ok) {
+      if (parsed.error === "empty") {
+        return { ok: false, state: null, droppedItems: 0, recovered: false, error: "JSON dosyası boş." };
+      }
+      if (parsed.error === "too-large") {
+        return { ok: false, state: null, droppedItems: 0, recovered: false, error: "JSON dosyası çok büyük." };
+      }
+      return { ok: false, state: null, droppedItems: 0, recovered: false, error: "JSON dosyası okunamadı veya bozuk." };
+    }
+
+    if (!looksLikeBackup(parsed.value)) {
+      return {
+        ok: false,
+        state: null,
+        droppedItems: 0,
+        recovered: false,
+        error: "Dosya bütçe yedeği şemasına uymuyor."
+      };
+    }
+
+    if (parsed.value.items != null && !Array.isArray(parsed.value.items)) {
+      return {
+        ok: false,
+        state: null,
+        droppedItems: 0,
+        recovered: false,
+        error: "Yedekteki işlem listesi geçersiz."
+      };
+    }
+
+    const normalized = storage.normalizeState(parsed.value);
+    return {
+      ok: true,
+      state: normalized.state,
+      droppedItems: normalized.droppedItems,
+      recovered: normalized.recovered,
+      error: null
+    };
+  }
+
+  function validateImportFile(file) {
+    if (!file || typeof file !== "object") {
+      return { ok: false, error: "İçe aktarılacak JSON dosyası seçin." };
+    }
+    const name = typeof file.name === "string" ? file.name.toLocaleLowerCase("tr-TR") : "";
+    const type = typeof file.type === "string" ? file.type.toLocaleLowerCase("tr-TR") : "";
+    const jsonName = name.endsWith(".json");
+    const jsonType = type === "application/json" || type === "text/json" || type === "";
+    if (!jsonName && !jsonType) {
+      return { ok: false, error: "Yalnızca .json yedek dosyası içe aktarılabilir." };
+    }
+    if (typeof file.size === "number" && file.size > maxRawLength()) {
+      return { ok: false, error: "JSON dosyası çok büyük." };
+    }
+    if (typeof file.size === "number" && file.size <= 0) {
+      return { ok: false, error: "JSON dosyası boş." };
+    }
+    return { ok: true, error: null };
+  }
+
+  function readFileAsText(file) {
+    return new Promise(function (resolve) {
+      const check = validateImportFile(file);
+      if (!check.ok) {
+        resolve({ ok: false, text: "", error: check.error });
+        return;
+      }
+      if (typeof FileReader !== "function") {
+        resolve({ ok: false, text: "", error: "Bu tarayıcı dosya okumayı desteklemiyor." });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function () {
+        const text = typeof reader.result === "string" ? reader.result : "";
+        resolve({ ok: true, text: text, error: null });
+      };
+      reader.onerror = function () {
+        resolve({ ok: false, text: "", error: "JSON dosyası okunamadı." });
+      };
+      try {
+        reader.readAsText(file, "UTF-8");
+      } catch (err) {
+        resolve({ ok: false, text: "", error: "JSON dosyası okunamadı." });
+      }
+    });
+  }
+
+  function downloadText(filename, mime, text) {
+    if (typeof filename !== "string" || !filename || typeof text !== "string") {
+      return false;
+    }
+    try {
+      const blob = new Blob([text], { type: mime || "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.rel = "noopener";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(function () {
+        URL.revokeObjectURL(url);
+      }, 1000);
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function buildResetState(currentTheme) {
+    if (!storage || typeof storage.defaultState !== "function") {
+      return null;
+    }
+    const next = storage.defaultState();
+    next.theme = currentTheme === "light" ? "light" : "dark";
+    return next;
+  }
+
+  function describeImport(result) {
+    if (!result || !result.ok || !result.state) {
+      return "JSON içe aktarılamadı.";
+    }
+    const count = Array.isArray(result.state.items) ? result.state.items.length : 0;
+    if (result.droppedItems > 0) {
+      return count + " kayıt içe aktarıldı; " + result.droppedItems + " geçersiz kayıt ayıklandı.";
+    }
+    if (result.recovered) {
+      return count + " kayıt içe aktarıldı; bozuk alanlar güvenle düzeltildi.";
+    }
+    return count + " kayıt JSON yedekten yüklendi.";
+  }
+
+  global.BudgetTransfer = {
+    buildJsonExport: buildJsonExport,
+    buildCsvExport: buildCsvExport,
+    parseImportText: parseImportText,
+    validateImportFile: validateImportFile,
+    readFileAsText: readFileAsText,
+    downloadText: downloadText,
+    buildResetState: buildResetState,
+    describeImport: describeImport,
+    csvCell: csvCell
+  };
+})(window);
