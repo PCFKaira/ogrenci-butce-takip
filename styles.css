@@ -25,6 +25,14 @@
   --ok-text: #b7f0d2;
   --ok-border: #3d9a6e;
   --meter-track: #223044;
+  --chart-1: #4ea8de;
+  --chart-2: #8ee0b5;
+  --chart-3: #f0c36a;
+  --chart-4: #ffb4a8;
+  --chart-5: #c4a7f5;
+  --chart-6: #7ad3d8;
+  --chart-7: #f2a36b;
+  --chart-8: #d7eefc;
 }
 
 [data-theme="light"] {
@@ -53,6 +61,14 @@
   --ok-text: #0f6b45;
   --ok-border: #0f6b45;
   --meter-track: #e7eef5;
+  --chart-1: #1d6fa5;
+  --chart-2: #0f6b45;
+  --chart-3: #a66a0c;
+  --chart-4: #9b2c20;
+  --chart-5: #5b3d9a;
+  --chart-6: #0d6e74;
+  --chart-7: #b85a1a;
+  --chart-8: #164e75;
 }
 
 *,
@@ -427,17 +443,138 @@ select:focus-visible {
   border-color: var(--warn-border);
 }
 
-.placeholder {
-  min-height: 140px;
-  border-radius: 10px;
-  background:
-    linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.04)),
-    var(--placeholder);
-  border: 1px dashed var(--border);
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-.chart-slot {
-  min-height: 180px;
+.chart-card {
+  min-width: 0;
+  align-content: start;
+}
+
+.chart-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  min-width: 0;
+}
+
+.category-chart {
+  display: block;
+  width: min(220px, 100%);
+  height: auto;
+  max-width: 100%;
+}
+
+.chart-track {
+  stroke: var(--meter-track);
+}
+
+.chart-slice[data-tone="0"],
+.chart-swatch[data-tone="0"] {
+  fill: var(--chart-1);
+  background: var(--chart-1);
+}
+
+.chart-slice[data-tone="1"],
+.chart-swatch[data-tone="1"] {
+  fill: var(--chart-2);
+  background: var(--chart-2);
+}
+
+.chart-slice[data-tone="2"],
+.chart-swatch[data-tone="2"] {
+  fill: var(--chart-3);
+  background: var(--chart-3);
+}
+
+.chart-slice[data-tone="3"],
+.chart-swatch[data-tone="3"] {
+  fill: var(--chart-4);
+  background: var(--chart-4);
+}
+
+.chart-slice[data-tone="4"],
+.chart-swatch[data-tone="4"] {
+  fill: var(--chart-5);
+  background: var(--chart-5);
+}
+
+.chart-slice[data-tone="5"],
+.chart-swatch[data-tone="5"] {
+  fill: var(--chart-6);
+  background: var(--chart-6);
+}
+
+.chart-slice[data-tone="6"],
+.chart-swatch[data-tone="6"] {
+  fill: var(--chart-7);
+  background: var(--chart-7);
+}
+
+.chart-slice[data-tone="7"],
+.chart-swatch[data-tone="7"] {
+  fill: var(--chart-8);
+  background: var(--chart-8);
+}
+
+.chart-center-label {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: inherit;
+}
+
+.chart-center-value {
+  fill: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  font-family: inherit;
+}
+
+.chart-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.chart-legend-item {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.chart-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+
+.chart-legend-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.chart-legend-meta {
+  color: var(--muted);
+  font-size: 0.86rem;
+  white-space: nowrap;
 }
 
 .empty-state {
@@ -648,6 +785,7 @@ select:focus-visible {
 .tx-list[hidden],
 .empty-state[hidden],
 .category-tags[hidden],
+.chart-panel[hidden],
 #btn-cancel-edit[hidden] {
   display: none;
 }
@@ -749,6 +887,10 @@ select:focus-visible {
   .two-col {
     grid-template-columns: 1fr;
   }
+
+  .chart-panel {
+    grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 420px) {
@@ -786,5 +928,23 @@ select:focus-visible {
   .category-add-row button,
   .budget-add-row button {
     width: 100%;
+  }
+
+  .chart-panel {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .chart-legend {
+    width: 100%;
+  }
+
+  .chart-legend-item {
+    grid-template-columns: 12px minmax(0, 1fr);
+  }
+
+  .chart-legend-meta {
+    grid-column: 2;
+    white-space: normal;
   }
 }

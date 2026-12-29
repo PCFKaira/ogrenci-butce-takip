@@ -40,12 +40,19 @@
   const customCategoryError = document.getElementById("err-custom-category");
   const categoryStatus = document.getElementById("category-status");
   const categoryTags = document.getElementById("category-tags");
+  const chartCaption = document.getElementById("chart-caption");
+  const chartEmpty = document.getElementById("chart-empty");
+  const chartPanel = document.getElementById("chart-panel");
+  const chartSvg = document.getElementById("category-chart");
+  const chartLegend = document.getElementById("chart-legend");
+  const chartDesc = document.getElementById("chart-desc");
   const storage = window.BudgetStorage;
   const listApi = window.BudgetList;
   const categoryApi = window.BudgetCategories;
   const summaryApi = window.BudgetSummary;
+  const chartApi = window.BudgetChart;
 
-  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi) {
+  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi || !chartApi) {
     return;
   }
 
@@ -228,6 +235,21 @@
 
     renderCategories();
     renderTransactionList();
+    renderCategoryChart();
+  }
+
+  function renderCategoryChart() {
+    chartApi.renderCategoryChart(
+      {
+        caption: chartCaption,
+        empty: chartEmpty,
+        panel: chartPanel,
+        svg: chartSvg,
+        legend: chartLegend,
+        desc: chartDesc
+      },
+      state.items
+    );
   }
 
   function renderTransactionList() {

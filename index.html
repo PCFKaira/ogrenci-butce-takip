@@ -184,10 +184,23 @@
         </div>
       </article>
 
-      <article class="card">
-        <h2>Kategori Dağılımı</h2>
-        <p class="muted">Grafik alanı bu kartta duruyor.</p>
-        <div class="placeholder chart-slot" aria-hidden="true"></div>
+      <article class="card chart-card" aria-labelledby="chart-title">
+        <h2 id="chart-title">Kategori Dağılımı</h2>
+        <p id="chart-caption" class="muted">Bu ay giderlerin kategori payı.</p>
+        <p id="chart-empty" class="empty-state">Bu ay henüz gider yok. Gider eklediğinizde kategori dağılımı burada görünür.</p>
+        <div id="chart-panel" class="chart-panel" hidden>
+          <svg
+            id="category-chart"
+            class="category-chart"
+            viewBox="0 0 220 220"
+            width="220"
+            height="220"
+            role="img"
+            aria-labelledby="chart-svg-title chart-svg-desc"
+          ></svg>
+          <p id="chart-desc" class="visually-hidden"></p>
+          <ul id="chart-legend" class="chart-legend" aria-label="Kategori payları"></ul>
+        </div>
       </article>
     </section>
 
@@ -206,6 +219,7 @@
   <script src="js/categories.js"></script>
   <script src="js/list.js"></script>
   <script src="js/summary.js"></script>
+  <script src="js/chart.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
