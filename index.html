@@ -3,64 +3,63 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark light" />
   <title>Öğrenci Bütçe &amp; Harcama Takip Paneli</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <a class="skip-link" href="#icerik">İçeriğe geç</a>
+
   <header class="topbar">
-    <div>
+    <div class="brand">
+      <p class="eyebrow">Yerel öğrenci paneli</p>
       <h1>Öğrenci Bütçe &amp; Harcama Takibi</h1>
-      <p class="muted">Bartın MYO Final Proje Dosyası — Yerel (localStorage) Demo</p>
+      <p class="muted">Bartın MYO — tarayıcıda çalışan bütçe iskeleti</p>
     </div>
     <div class="actions">
-      <button id="btn-sample" type="button">Örnek Veri</button>
-      <button id="btn-export-csv" type="button">CSV İndir</button>
-      <button id="btn-theme" type="button">Tema Değiştir</button>
+      <button id="btn-theme" type="button" aria-pressed="false">Açık tema</button>
     </div>
   </header>
 
-  <main class="container">
-    <section class="grid kpis" aria-label="Bütçe Özeti">
-      <article class="card"><span>Aylık Bütçe</span><strong id="kpi-budget">0 ₺</strong></article>
-      <article class="card"><span>Toplam Gider</span><strong id="kpi-expense">0 ₺</strong></article>
-      <article class="card"><span>Kalan Bakiye</span><strong id="kpi-balance">0 ₺</strong></article>
-      <article class="card"><span>Günlük Güvenli Limit</span><strong id="kpi-daily">0 ₺</strong></article>
+  <main id="icerik" class="container">
+    <p id="status-banner" class="banner" role="status">Durum: Panel hazır. Tema ve ızgara yüklendi.</p>
+
+    <section class="grid kpis" aria-label="Bütçe özeti">
+      <article class="card kpi">
+        <span class="kpi-label">Aylık Bütçe</span>
+        <strong id="kpi-budget" class="kpi-value">0 ₺</strong>
+      </article>
+      <article class="card kpi">
+        <span class="kpi-label">Toplam Gider</span>
+        <strong id="kpi-expense" class="kpi-value">0 ₺</strong>
+      </article>
+      <article class="card kpi">
+        <span class="kpi-label">Kalan Bakiye</span>
+        <strong id="kpi-balance" class="kpi-value">0 ₺</strong>
+      </article>
+      <article class="card kpi">
+        <span class="kpi-label">Günlük Güvenli Limit</span>
+        <strong id="kpi-daily" class="kpi-value">0 ₺</strong>
+      </article>
     </section>
 
     <section class="grid two-col">
-      <form id="tx-form" class="card">
+      <article class="card">
         <h2>İşlem Ekle</h2>
-        <label>Bütçe (₺) <input id="budget-input" type="number" min="0" step="1" /></label>
-        <label>Tür
-          <select id="tx-type">
-            <option value="expense">Gider</option>
-            <option value="income">Gelir</option>
-          </select>
-        </label>
-        <label>Kategori
-          <select id="tx-cat">
-            <option value="Yemek">Yemek</option>
-            <option value="Yurt">Yurt</option>
-            <option value="Ulaşım">Ulaşım</option>
-            <option value="Abonelik">Abonelik</option>
-            <option value="Ders">Ders</option>
-          </select>
-        </label>
-        <label>Açıklama <input id="tx-note" type="text" maxlength="80" required /></label>
-        <label>Tutar (₺) <input id="tx-amount" type="number" min="0.01" step="0.01" required /></label>
-        <button type="submit">Kaydet</button>
-      </form>
+        <p class="muted">Bu kart form yerleşimi için ayrıldı.</p>
+        <div class="placeholder" aria-hidden="true"></div>
+      </article>
 
-      <section class="card">
-        <h2>Kategori Dağılımı (SVG)</h2>
-        <svg id="chart-svg" viewBox="0 0 360 180" role="img" aria-label="Kategori dağılım grafiği"></svg>
-        <div id="status-banner" class="banner" role="status">Hazır</div>
-      </section>
+      <article class="card">
+        <h2>Kategori Dağılımı</h2>
+        <p class="muted">Grafik alanı bu kartta duruyor.</p>
+        <div class="placeholder chart-slot" aria-hidden="true"></div>
+      </article>
     </section>
 
     <section class="card">
       <h2>İşlemler</h2>
-      <ul id="tx-list" class="tx-list"></ul>
+      <p id="empty-state" class="empty-state">Henüz işlem yok. Kayıtlar bu tarayıcıda yerel depoda tutulur.</p>
     </section>
   </main>
 
