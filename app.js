@@ -7,6 +7,14 @@
   const kpiExpense = document.getElementById("kpi-expense");
   const kpiBalance = document.getElementById("kpi-balance");
   const kpiDaily = document.getElementById("kpi-daily");
+  const kpiMonth = document.getElementById("kpi-month");
+  const kpiDetail = document.getElementById("kpi-detail");
+  const kpiBalanceCard = document.getElementById("kpi-balance-card");
+  const kpiDailyCard = document.getElementById("kpi-daily-card");
+  const budgetForm = document.getElementById("budget-form");
+  const budgetInput = document.getElementById("budget-amount");
+  const budgetError = document.getElementById("err-budget");
+  const budgetStatus = document.getElementById("budget-status");
   const form = document.getElementById("tx-form");
   const amountInput = document.getElementById("tx-amount");
   const categoryInput = document.getElementById("tx-category");
@@ -28,8 +36,9 @@
   const storage = window.BudgetStorage;
   const listApi = window.BudgetList;
   const categoryApi = window.BudgetCategories;
+  const summaryApi = window.BudgetSummary;
 
-  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi) {
+  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi) {
     return;
   }
 
@@ -60,26 +69,6 @@
   function formatMoney(value) {
     const amount = Number.isFinite(value) ? value : 0;
     return amount.toLocaleString("tr-TR") + " ₺";
-  }
-
-  function daysLeftInMonth() {
-    const now = new Date();
-    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    return Math.max(1, lastDay - now.getDate() + 1);
-  }
-
-  function summarize(items) {
-    let income = 0;
-    let expense = 0;
-    for (let i = 0; i < items.length; i += 1) {
-      const item = items[i];
-      if (item.type === "income") {
-        income += item.amount;
-      } else if (item.type === "expense") {
-        expense += item.amount;
-      }
-    }
-    return { income: income, expense: expense };
   }
 
   function setBanner(message, tone) {
@@ -155,15 +144,68 @@
     }
   }
 
-  function renderStoredSummary() {
-    const totals = summarize(state.items);
-    const balance = state.budget + totals.income - totals.expense;
-    const daily = Math.max(0, Math.round(balance / daysLeftInMonth()));
+  function formatBudgetInput(value) {
+    const amount = Number.isFinite(value) ? value : 0;
+    return String(amount).replace(".", ",");
+  }
 
-    if (kpiBudget) kpiBudget.textContent = formatMoney(state.budget);
-    if (kpiExpense) kpiExpense.textContent = formatMoney(totals.expense);
-    if (kpiBalance) kpiBalance.textContent = formatMoney(balance);
-    if (kpiDaily) kpiDaily.textContent = formatMoney(daily);
+  function setBudgetStatus(message) {
+    if (budgetStatus) {
+      budgetStatus.textContent = message || "";
+    }
+  }
+
+  function clearBudgetError() {
+    if (budgetError) {
+      budgetError.hidden = true;
+      budgetError.textContent = "";
+    }
+    if (budgetInput) {
+      budgetInput.removeAttribute("aria-invalid");
+    }
+  }
+
+  function showBudgetError(message) {
+    if (budgetError) {
+      budgetError.hidden = false;
+      budgetError.textContent = message;
+    }
+    if (budgetInput) {
+      budgetInput.setAttribute("aria-invalid", "true");
+      budgetInput.focus();
+    }
+  }
+
+  function syncBudgetInput() {
+    if (!budgetInput) {
+      return;
+    }
+    if (document.activeElement === budgetInput) {
+      return;
+    }
+    if (budgetInput.getAttribute("aria-invalid") === "true") {
+      return;
+    }
+    budgetInput.value = formatBudgetInput(state.budget);
+  }
+
+  function renderStoredSummary() {
+    const summary = summaryApi.summarizeMonth(state.items, state.budget);
+    summaryApi.renderKpis(
+      {
+        budget: kpiBudget,
+        expense: kpiExpense,
+        balance: kpiBalance,
+        daily: kpiDaily,
+        month: kpiMonth,
+        detail: kpiDetail,
+        balanceCard: kpiBalanceCard,
+        dailyCard: kpiDailyCard
+      },
+      summary,
+      formatMoney
+    );
+    syncBudgetInput();
 
     renderCategories();
     renderTransactionList();
@@ -571,6 +613,47 @@
     }
   }
 
+  function handleBudgetSubmit(event) {
+    event.preventDefault();
+    clearBudgetError();
+    setBudgetStatus("");
+
+    const result = storage.validateBudgetInput(budgetInput ? budgetInput.value : "");
+    if (!result.ok) {
+      showBudgetError(result.error || "Bütçe kaydedilemedi.");
+      setBanner("Durum: Aylık bütçe kaydedilemedi.", "warn");
+      return;
+    }
+
+    const previousBudget = state.budget;
+    const normalized = storage.normalizeState(snapshotState({ budget: result.budget }));
+    if (normalized.state.budget !== result.budget) {
+      showBudgetError("Bütçe şema doğrulamasından geçmedi.");
+      setBanner("Durum: Aylık bütçe kaydedilemedi.", "warn");
+      return;
+    }
+
+    state.budget = normalized.state.budget;
+    if (!persistState()) {
+      state.budget = previousBudget;
+      showBudgetError("Bütçe yerel depoya yazılamadı.");
+      setBanner("Durum: Aylık bütçe kaydedilemedi.", "warn");
+      return;
+    }
+
+    if (loaded.meta.source === "empty") {
+      loaded.meta.source = "ok";
+    }
+    loaded.meta.recovered = false;
+
+    renderStoredSummary();
+    setBudgetStatus("Aylık bütçe kaydedildi.");
+    setBanner("Durum: Aylık bütçe güncellendi. " + dataStatusText(), "info");
+    if (budgetInput) {
+      budgetInput.focus();
+    }
+  }
+
   function handleCategorySubmit(event) {
     event.preventDefault();
     clearCustomCategoryError();
@@ -622,6 +705,10 @@
   if (form && dateInput) {
     dateInput.value = storage.todayStamp();
     form.addEventListener("submit", handleSubmit);
+  }
+
+  if (budgetForm) {
+    budgetForm.addEventListener("submit", handleBudgetSubmit);
   }
 
   if (categoryForm) {

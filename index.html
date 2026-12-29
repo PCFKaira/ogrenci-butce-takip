@@ -24,23 +24,49 @@
   <main id="icerik" class="container">
     <p id="status-banner" class="banner" role="status">Durum: Panel hazır. Tema ve ızgara yüklendi.</p>
 
-    <section class="grid kpis" aria-label="Bütçe özeti">
-      <article class="card kpi">
-        <span class="kpi-label">Aylık Bütçe</span>
-        <strong id="kpi-budget" class="kpi-value">0 ₺</strong>
-      </article>
-      <article class="card kpi">
-        <span class="kpi-label">Toplam Gider</span>
-        <strong id="kpi-expense" class="kpi-value">0 ₺</strong>
-      </article>
-      <article class="card kpi">
-        <span class="kpi-label">Kalan Bakiye</span>
-        <strong id="kpi-balance" class="kpi-value">0 ₺</strong>
-      </article>
-      <article class="card kpi">
-        <span class="kpi-label">Günlük Güvenli Limit</span>
-        <strong id="kpi-daily" class="kpi-value">0 ₺</strong>
-      </article>
+    <section class="budget-summary" aria-labelledby="budget-summary-title">
+      <div class="budget-summary-head">
+        <h2 id="budget-summary-title">Aylık bütçe özeti</h2>
+        <p id="kpi-month" class="muted">Bu ay</p>
+      </div>
+      <div class="grid kpis" aria-label="Bütçe özeti">
+        <article class="card kpi">
+          <span class="kpi-label">Aylık Bütçe</span>
+          <strong id="kpi-budget" class="kpi-value">0 ₺</strong>
+        </article>
+        <article class="card kpi">
+          <span class="kpi-label">Bu Ay Gider</span>
+          <strong id="kpi-expense" class="kpi-value">0 ₺</strong>
+        </article>
+        <article class="card kpi" id="kpi-balance-card">
+          <span class="kpi-label">Kalan Bakiye</span>
+          <strong id="kpi-balance" class="kpi-value">0 ₺</strong>
+        </article>
+        <article class="card kpi" id="kpi-daily-card">
+          <span class="kpi-label">Günlük Güvenli Limit</span>
+          <strong id="kpi-daily" class="kpi-value">0 ₺</strong>
+        </article>
+      </div>
+      <p id="kpi-detail" class="kpi-detail">Bu ay gelir ve kalan gün bilgisi burada görünür.</p>
+      <form id="budget-form" class="budget-form" novalidate>
+        <div class="field">
+          <label for="budget-amount">Aylık bütçeyi ayarla (₺)</label>
+          <div class="budget-add-row">
+            <input
+              id="budget-amount"
+              name="budget"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              maxlength="16"
+              aria-describedby="err-budget"
+            />
+            <button type="submit" id="btn-save-budget">Bütçeyi kaydet</button>
+          </div>
+          <p id="err-budget" class="field-error" hidden></p>
+          <p id="budget-status" class="form-status" role="status"></p>
+        </div>
+      </form>
     </section>
 
     <section class="grid two-col">
@@ -160,6 +186,7 @@
   <script src="js/storage.js"></script>
   <script src="js/categories.js"></script>
   <script src="js/list.js"></script>
+  <script src="js/summary.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

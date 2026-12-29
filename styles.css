@@ -190,8 +190,73 @@ select:focus-visible {
   gap: 12px;
 }
 
+.budget-summary {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.budget-summary-head {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
 .kpis {
   grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.kpi-detail {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.kpi[data-tone="negative"] .kpi-value {
+  color: var(--danger);
+}
+
+.kpi[data-tone="empty"] .kpi-value {
+  color: var(--muted);
+}
+
+.budget-form {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.budget-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.budget-add-row input {
+  flex: 1 1 160px;
+  min-width: 0;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.budget-add-row input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.budget-add-row button {
+  flex: 0 0 auto;
 }
 
 .two-col {
@@ -589,7 +654,8 @@ select:focus-visible {
     justify-content: flex-start;
   }
 
-  .category-add-row button {
+  .category-add-row button,
+  .budget-add-row button {
     width: 100%;
   }
 }

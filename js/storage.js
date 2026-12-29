@@ -233,6 +233,45 @@
     return Math.round(amount * 100) / 100;
   }
 
+  function parseBudgetInput(raw) {
+    if (typeof raw === "number") {
+      if (!Number.isFinite(raw) || raw < 0 || raw > MAX_BUDGET) {
+        return null;
+      }
+      return Math.round(raw * 100) / 100;
+    }
+    if (typeof raw !== "string") {
+      return null;
+    }
+    const text = raw.trim().replace(/\s+/g, "").replace(",", ".");
+    if (!/^\d+(\.\d{1,2})?$/.test(text)) {
+      return null;
+    }
+    const amount = Number(text);
+    if (!Number.isFinite(amount) || amount < 0 || amount > MAX_BUDGET) {
+      return null;
+    }
+    return Math.round(amount * 100) / 100;
+  }
+
+  function validateBudgetInput(raw) {
+    if (typeof raw !== "string" && typeof raw !== "number") {
+      return { ok: false, budget: null, error: "Bütçe tutarı sayı olmalı." };
+    }
+    if (typeof raw === "string" && raw.replace(/\s+/g, "").trim() === "") {
+      return { ok: false, budget: null, error: "Aylık bütçe boş olamaz." };
+    }
+    const budget = parseBudgetInput(raw);
+    if (budget === null) {
+      return {
+        ok: false,
+        budget: null,
+        error: "Bütçe 0 veya daha büyük olmalı, en fazla iki ondalık içermelidir."
+      };
+    }
+    return { ok: true, budget: budget, error: null };
+  }
+
   function isValidDateString(value) {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
       return false;
@@ -486,12 +525,16 @@
     MAX_NOTE: MAX_NOTE,
     MAX_CATEGORY: MAX_CATEGORY,
     MAX_CATEGORIES: MAX_CATEGORIES,
+    MAX_BUDGET: MAX_BUDGET,
+    DEFAULT_BUDGET: DEFAULT_BUDGET,
     CATEGORIES: CATEGORIES.slice(),
     defaultState: defaultState,
     safeParseJson: safeParseJson,
     normalizeState: normalizeState,
     validateItemInput: validateItemInput,
     validateCategoryName: validateCategoryName,
+    validateBudgetInput: validateBudgetInput,
+    parseBudgetInput: parseBudgetInput,
     isDefaultCategory: isDefaultCategory,
     todayStamp: todayStamp,
     loadState: loadState,
