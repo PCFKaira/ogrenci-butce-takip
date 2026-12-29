@@ -253,7 +253,51 @@
 
     <section class="card" aria-labelledby="tx-list-title">
       <h2 id="tx-list-title">İşlemler</h2>
+      <form id="filter-form" class="filter-form" novalidate>
+        <div class="filter-grid">
+          <div class="field">
+            <label for="filter-query">Ara</label>
+            <input
+              id="filter-query"
+              name="query"
+              type="search"
+              maxlength="80"
+              autocomplete="off"
+              placeholder="Not, kategori, tutar"
+              aria-describedby="filter-status"
+            />
+          </div>
+          <div class="field">
+            <label for="filter-type">Tür</label>
+            <select id="filter-type" name="type" aria-describedby="filter-status">
+              <option value="">Tüm türler</option>
+              <option value="expense">Gider</option>
+              <option value="income">Gelir</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-category">Kategori</label>
+            <select id="filter-category" name="category" aria-describedby="filter-status">
+              <option value="">Tüm kategoriler</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-date-from">Başlangıç</label>
+            <input id="filter-date-from" name="dateFrom" type="date" aria-describedby="err-filter-date filter-status" />
+          </div>
+          <div class="field">
+            <label for="filter-date-to">Bitiş</label>
+            <input id="filter-date-to" name="dateTo" type="date" aria-describedby="err-filter-date filter-status" />
+          </div>
+        </div>
+        <p id="err-filter-date" class="field-error" hidden></p>
+        <div class="filter-actions">
+          <p id="filter-status" class="filter-status" role="status">Henüz işlem yok.</p>
+          <button type="button" id="btn-clear-filters" class="btn-secondary">Filtreleri temizle</button>
+        </div>
+      </form>
       <p id="empty-state" class="empty-state">Henüz işlem yok. Gelir veya gider eklemek için formu kullanın.</p>
+      <p id="filter-empty" class="empty-state" hidden>Filtrelere uyan işlem yok. Filtreleri temizleyerek tüm kayıtları görebilirsiniz.</p>
       <div id="undo-bar" class="undo-bar" role="status" hidden>
         <p id="undo-text" class="undo-text"></p>
         <button type="button" id="btn-undo">Geri al</button>
@@ -268,6 +312,7 @@
   <script src="js/summary.js"></script>
   <script src="js/chart.js"></script>
   <script src="js/trend.js"></script>
+  <script src="js/filters.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

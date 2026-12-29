@@ -921,6 +921,40 @@ select:focus-visible {
   color: var(--danger);
 }
 
+.filter-form {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.filter-status {
+  margin: 0;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.filter-actions button {
+  flex: 0 0 auto;
+}
+
 .undo-bar[hidden],
 .tx-list[hidden],
 .empty-state[hidden],
@@ -928,7 +962,9 @@ select:focus-visible {
 .chart-panel[hidden],
 .trend-panel[hidden],
 .trend-chart-wrap[hidden],
-#btn-cancel-edit[hidden] {
+#btn-cancel-edit[hidden],
+#filter-empty[hidden],
+#err-filter-date[hidden] {
   display: none;
 }
 
@@ -1033,6 +1069,10 @@ select:focus-visible {
   .chart-panel {
     grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
   }
+
+  .filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 420px) {
@@ -1098,5 +1138,13 @@ select:focus-visible {
   .month-picker button,
   .month-picker-field {
     flex: 1 1 100%;
+  }
+
+  .filter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-actions button {
+    width: 100%;
   }
 }

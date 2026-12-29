@@ -58,14 +58,25 @@
   const monthSelect = document.getElementById("month-select");
   const monthPrevButton = document.getElementById("btn-month-prev");
   const monthNextButton = document.getElementById("btn-month-next");
+  const filterForm = document.getElementById("filter-form");
+  const filterQuery = document.getElementById("filter-query");
+  const filterType = document.getElementById("filter-type");
+  const filterCategory = document.getElementById("filter-category");
+  const filterDateFrom = document.getElementById("filter-date-from");
+  const filterDateTo = document.getElementById("filter-date-to");
+  const filterStatus = document.getElementById("filter-status");
+  const filterDateError = document.getElementById("err-filter-date");
+  const filterEmpty = document.getElementById("filter-empty");
+  const clearFiltersButton = document.getElementById("btn-clear-filters");
   const storage = window.BudgetStorage;
   const listApi = window.BudgetList;
   const categoryApi = window.BudgetCategories;
   const summaryApi = window.BudgetSummary;
   const chartApi = window.BudgetChart;
   const trendApi = window.BudgetTrend;
+  const filterApi = window.BudgetFilters;
 
-  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi || !chartApi || !trendApi) {
+  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi || !chartApi || !trendApi || !filterApi) {
     return;
   }
 
@@ -79,7 +90,15 @@
   let pendingUndo = null;
   let undoTimer = 0;
   let selectedMonth = trendApi.currentMonthPrefix();
+  let listFilters = filterApi.defaultFilters();
   const UNDO_MS = 8000;
+  const filterNodes = {
+    query: filterQuery,
+    type: filterType,
+    category: filterCategory,
+    dateFrom: filterDateFrom,
+    dateTo: filterDateTo
+  };
   const fieldErrors = {
     type: document.getElementById("err-type"),
     amount: document.getElementById("err-amount"),
@@ -143,6 +162,12 @@
     const selectedName = typeof selected === "string" && selected ? selected : currentCategoryValue();
     categoryApi.renderSelect(categoryInput, state.categories, selectedName);
     categoryApi.renderTags(categoryTags, state.categories);
+    const nextCategory = filterApi.renderCategoryOptions(
+      filterCategory,
+      state.categories,
+      listFilters.category
+    );
+    listFilters.category = nextCategory;
   }
 
   function setCategoryStatus(message) {
@@ -298,14 +323,91 @@
     }
   }
 
+  function setFilterDateError(message) {
+    const hasError = typeof message === "string" && message !== "";
+    if (filterDateError) {
+      filterDateError.hidden = !hasError;
+      filterDateError.textContent = hasError ? message : "";
+    }
+    if (filterDateFrom) {
+      if (hasError) {
+        filterDateFrom.setAttribute("aria-invalid", "true");
+      } else {
+        filterDateFrom.removeAttribute("aria-invalid");
+      }
+    }
+    if (filterDateTo) {
+      if (hasError) {
+        filterDateTo.setAttribute("aria-invalid", "true");
+      } else {
+        filterDateTo.removeAttribute("aria-invalid");
+      }
+    }
+  }
+
+  function readListFilters() {
+    listFilters = filterApi.readFilters(filterNodes, state.categories);
+    return listFilters;
+  }
+
   function renderTransactionList() {
-    listApi.renderList(txList, state.items);
+    const result = filterApi.applyFilters(state.items, listFilters, state.categories);
+    listFilters = result.filters;
+    listApi.renderList(txList, result.items);
+
+    if (filterStatus) {
+      filterStatus.textContent = filterApi.describeResult(result);
+    }
+    setFilterDateError(result.rangeError);
+
     if (state.items.length === 0) {
       emptyState.hidden = false;
       emptyState.textContent = "Henüz işlem yok. Gelir veya gider eklemek için formu kullanın.";
-    } else {
-      emptyState.hidden = true;
-      emptyState.textContent = "";
+      if (filterEmpty) {
+        filterEmpty.hidden = true;
+        filterEmpty.textContent = "";
+      }
+      return;
+    }
+
+    emptyState.hidden = true;
+    emptyState.textContent = "";
+
+    if (filterEmpty) {
+      const noMatch = result.shown === 0;
+      filterEmpty.hidden = !noMatch;
+      filterEmpty.textContent = noMatch
+        ? result.rangeError
+          ? "Tarih aralığını düzeltin. Başlangıç, bitişten sonra olamaz."
+          : "Filtrelere uyan işlem yok. Filtreleri temizleyerek tüm kayıtları görebilirsiniz."
+        : "";
+    }
+  }
+
+  function applyListFilters(announce) {
+    readListFilters();
+    renderTransactionList();
+    if (!announce) {
+      return;
+    }
+    const result = filterApi.applyFilters(state.items, listFilters, state.categories);
+    if (result.rangeError) {
+      setBanner("Durum: Tarih aralığı geçersiz. " + dataStatusText(), "warn");
+      return;
+    }
+    setBanner("Durum: " + filterApi.describeResult(result) + " " + dataStatusText(), "info");
+  }
+
+  function clearListFilters() {
+    listFilters = filterApi.defaultFilters();
+    filterApi.writeFilters(filterNodes, listFilters);
+    if (filterCategory) {
+      filterApi.renderCategoryOptions(filterCategory, state.categories, "");
+    }
+    renderTransactionList();
+    setBanner("Durum: Filtreler temizlendi. " + dataStatusText(), "info");
+    if (filterQuery && typeof filterQuery.focus === "function") {
+      filterQuery.focus();
     }
   }
 
@@ -834,6 +936,47 @@
     monthNextButton.addEventListener("click", function () {
       applySelectedMonth(trendApi.shiftMonthPrefix(selectedMonth, 1), true);
     });
+  }
+
+  if (filterForm) {
+    filterForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      applyListFilters(true);
+    });
+  }
+
+  if (filterQuery) {
+    filterQuery.addEventListener("input", function () {
+      applyListFilters(false);
+    });
+  }
+
+  if (filterType) {
+    filterType.addEventListener("change", function () {
+      applyListFilters(true);
+    });
+  }
+
+  if (filterCategory) {
+    filterCategory.addEventListener("change", function () {
+      applyListFilters(true);
+    });
+  }
+
+  if (filterDateFrom) {
+    filterDateFrom.addEventListener("change", function () {
+      applyListFilters(true);
+    });
+  }
+
+  if (filterDateTo) {
+    filterDateTo.addEventListener("change", function () {
+      applyListFilters(true);
+    });
+  }
+
+  if (clearFiltersButton) {
+    clearFiltersButton.addEventListener("click", clearListFilters);
   }
 
   renderStoredSummary();
