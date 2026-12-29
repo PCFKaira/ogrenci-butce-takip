@@ -182,6 +182,12 @@ button:hover {
   filter: brightness(1.06);
 }
 
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: none;
+}
+
 button:focus-visible,
 .skip-link:focus-visible,
 input:focus-visible,
@@ -726,6 +732,43 @@ select:focus-visible {
   background: var(--placeholder);
 }
 
+.empty-state-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.sample-panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--input-bg);
+}
+
+.sample-copy {
+  min-width: 0;
+}
+
+.sample-copy .muted {
+  overflow-wrap: anywhere;
+}
+
+.sample-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
 .tx-form {
   display: grid;
   gap: 12px;
@@ -1145,6 +1188,11 @@ select:focus-visible {
   }
 
   .filter-actions button {
+    width: 100%;
+  }
+
+  .sample-actions button,
+  .empty-state-actions button {
     width: 100%;
   }
 }

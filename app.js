@@ -3,6 +3,11 @@
   const themeButton = document.getElementById("btn-theme");
   const statusBanner = document.getElementById("status-banner");
   const emptyState = document.getElementById("empty-state");
+  const emptyStateText = document.getElementById("empty-state-text");
+  const sampleStatus = document.getElementById("sample-status");
+  const loadSampleButton = document.getElementById("btn-load-sample");
+  const loadSampleEmptyButton = document.getElementById("btn-load-sample-empty");
+  const clearSampleButton = document.getElementById("btn-clear-sample");
   const kpiBudget = document.getElementById("kpi-budget");
   const kpiExpense = document.getElementById("kpi-expense");
   const kpiBalance = document.getElementById("kpi-balance");
@@ -75,8 +80,9 @@
   const chartApi = window.BudgetChart;
   const trendApi = window.BudgetTrend;
   const filterApi = window.BudgetFilters;
+  const sampleApi = window.BudgetSample;
 
-  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi || !chartApi || !trendApi || !filterApi) {
+  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi || !summaryApi || !chartApi || !trendApi || !filterApi || !sampleApi) {
     return;
   }
 
@@ -360,9 +366,13 @@
     }
     setFilterDateError(result.rangeError);
 
+    renderSampleControls();
+
     if (state.items.length === 0) {
       emptyState.hidden = false;
-      emptyState.textContent = "Henüz işlem yok. Gelir veya gider eklemek için formu kullanın.";
+      if (emptyStateText) {
+        emptyStateText.textContent = "Henüz işlem yok. Yurt ve kampüs örnek verisini tek tıkla yükleyebilir veya formu kullanabilirsiniz.";
+      }
       if (filterEmpty) {
         filterEmpty.hidden = true;
         filterEmpty.textContent = "";
@@ -371,7 +381,9 @@
     }
 
     emptyState.hidden = true;
-    emptyState.textContent = "";
+    if (emptyStateText) {
+      emptyStateText.textContent = "";
+    }
 
     if (filterEmpty) {
       const noMatch = result.shown === 0;
@@ -517,6 +529,151 @@
 
   function persistState() {
     return storage.saveState(state);
+  }
+
+  function persistSnapshot(nextState) {
+    const previous = snapshotState();
+    state.budget = nextState.budget;
+    state.theme = nextState.theme;
+    state.categories = nextState.categories;
+    state.items = nextState.items;
+    const saved = persistState();
+    if (!saved) {
+      state.budget = previous.budget;
+      state.theme = previous.theme;
+      state.categories = previous.categories;
+      state.items = previous.items;
+      return false;
+    }
+    if (loaded.meta.source === "empty") {
+      loaded.meta.source = "ok";
+    }
+    loaded.meta.recovered = false;
+    return true;
+  }
+
+  function renderSampleControls() {
+    const sampleCount = sampleApi.countSampleItems(state.items);
+    if (sampleStatus) {
+      sampleStatus.textContent = sampleApi.describeStatus(state.items);
+    }
+    if (clearSampleButton) {
+      clearSampleButton.disabled = sampleCount === 0;
+    }
+    if (loadSampleButton) {
+      loadSampleButton.disabled = false;
+    }
+    if (loadSampleEmptyButton) {
+      loadSampleEmptyButton.disabled = false;
+    }
+  }
+
+  function showBulkUndo(previousItems, message) {
+    pendingUndo = {
+      mode: "restore-list",
+      items: previousItems
+    };
+    if (undoText) {
+      undoText.textContent = message;
+    }
+    if (undoBar) {
+      undoBar.hidden = false;
+    }
+    clearUndoTimer();
+    undoTimer = window.setTimeout(function () {
+      hideUndoBar();
+    }, UNDO_MS);
+    if (undoButton && typeof undoButton.focus === "function") {
+      undoButton.focus();
+    }
+  }
+
+  function loadSampleData() {
+    const merged = sampleApi.mergeSampleItems(state.items, state.categories);
+    if (!merged || !Array.isArray(merged.items)) {
+      setBanner("Durum: Örnek veri hazırlanamadı.", "warn");
+      return;
+    }
+
+    if (merged.alreadyComplete) {
+      renderSampleControls();
+      setBanner("Durum: Yurt/kampüs örnek verisi zaten yüklü. " + dataStatusText(), "info");
+      return;
+    }
+
+    if (merged.addedCount === 0) {
+      renderSampleControls();
+      setBanner("Durum: Örnek veri eklenemedi. Kayıt sınırını kontrol edin.", "warn");
+      return;
+    }
+
+    const nextBudget =
+      state.items.length === 0 && state.budget === storage.DEFAULT_BUDGET
+        ? sampleApi.SAMPLE_BUDGET
+        : state.budget;
+    const normalized = storage.normalizeState(
+      snapshotState({
+        items: merged.items,
+        budget: nextBudget
+      })
+    );
+
+    if (normalized.state.items.length < state.items.length + merged.addedCount) {
+      setBanner("Durum: Örnek veri şema doğrulamasından geçmedi.", "warn");
+      return;
+    }
+
+    if (!persistSnapshot(normalized.state)) {
+      setBanner("Durum: Örnek veri kaydedilemedi.", "warn");
+      return;
+    }
+
+    hideUndoBar();
+    if (editingId) {
+      setEditMode(null);
+    }
+    listFilters = filterApi.defaultFilters();
+    filterApi.writeFilters(filterNodes, listFilters);
+    selectedMonth = trendApi.currentMonthPrefix();
+    renderStoredSummary();
+    setBanner(
+      "Durum: " + merged.addedCount + " yurt/kampüs örnek kaydı yüklendi. " + dataStatusText(),
+      "info"
+    );
+    if (loadSampleButton && typeof loadSampleButton.focus === "function") {
+      loadSampleButton.focus();
+    }
+  }
+
+  function clearSampleData() {
+    if (!sampleApi.hasSampleItems(state.items)) {
+      renderSampleControls();
+      setBanner("Durum: Temizlenecek örnek kayıt yok. " + dataStatusText(), "info");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      "Yurt/kampüs örnek kayıtları silinsin mi? Kendi eklediğiniz kayıtlar kalır."
+    );
+    if (!confirmed) {
+      setBanner("Durum: Örnek veri temizleme iptal edildi. " + dataStatusText(), "info");
+      return;
+    }
+
+    const previousItems = state.items.slice();
+    const nextItems = sampleApi.stripSampleItems(state.items);
+    const normalized = storage.normalizeState(snapshotState({ items: nextItems }));
+    if (!persistItems(normalized.state.items)) {
+      setBanner("Durum: Örnek veri temizlenemedi.", "warn");
+      return;
+    }
+
+    if (editingId && sampleApi.isSampleId(editingId)) {
+      setEditMode(null);
+    }
+    renderStoredSummary();
+    showBulkUndo(previousItems, "Örnek kayıtlar silindi. Kısa süre içinde geri alabilirsiniz.");
+    setBanner("Durum: Yurt/kampüs örnek kayıtları temizlendi. Geri almak için Geri al düğmesini kullanın.", "warn");
   }
 
   function applyTheme(theme, persist) {
@@ -740,6 +897,7 @@
     }
     if (button.dataset.action === "delete") {
       const snapshot = {
+        mode: "item",
         item: item,
         index: index
       };
@@ -761,7 +919,33 @@
   }
 
   function handleUndo() {
-    if (!pendingUndo || !pendingUndo.item) {
+    if (!pendingUndo) {
+      hideUndoBar();
+      return;
+    }
+
+    if (pendingUndo.mode === "restore-list" && Array.isArray(pendingUndo.items)) {
+      const restoredItems = pendingUndo.items.slice();
+      const normalized = storage.normalizeState(snapshotState({ items: restoredItems }));
+      if (normalized.state.items.length !== restoredItems.length) {
+        setBanner("Durum: Örnek kayıtlar geri alınamadı.", "warn");
+        return;
+      }
+      if (!persistItems(normalized.state.items)) {
+        setBanner("Durum: Geri alma kaydedilemedi.", "warn");
+        return;
+      }
+      hideUndoBar();
+      renderStoredSummary();
+      setFormStatus("Örnek kayıtlar geri alındı.");
+      setBanner("Durum: Yurt/kampüs örnek kayıtları geri alındı. " + dataStatusText(), "info");
+      if (clearSampleButton && typeof clearSampleButton.focus === "function") {
+        clearSampleButton.focus();
+      }
+      return;
+    }
+
+    if (!pendingUndo.item) {
       hideUndoBar();
       return;
     }
@@ -977,6 +1161,18 @@
 
   if (clearFiltersButton) {
     clearFiltersButton.addEventListener("click", clearListFilters);
+  }
+
+  if (loadSampleButton) {
+    loadSampleButton.addEventListener("click", loadSampleData);
+  }
+
+  if (loadSampleEmptyButton) {
+    loadSampleEmptyButton.addEventListener("click", loadSampleData);
+  }
+
+  if (clearSampleButton) {
+    clearSampleButton.addEventListener("click", clearSampleData);
   }
 
   renderStoredSummary();

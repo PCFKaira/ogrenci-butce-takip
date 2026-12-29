@@ -253,6 +253,16 @@
 
     <section class="card" aria-labelledby="tx-list-title">
       <h2 id="tx-list-title">İşlemler</h2>
+      <div class="sample-panel" id="sample-panel">
+        <div class="sample-copy">
+          <h3 id="sample-title">Yurt ve kampüs örnek verisi</h3>
+          <p id="sample-status" class="muted">Liste boş. Yurt ve kampüs örnek verisini tek tıkla yükleyebilirsiniz.</p>
+        </div>
+        <div class="sample-actions">
+          <button type="button" id="btn-load-sample">Örnek veri yükle</button>
+          <button type="button" id="btn-clear-sample" class="btn-secondary" disabled>Örnek veriyi temizle</button>
+        </div>
+      </div>
       <form id="filter-form" class="filter-form" novalidate>
         <div class="filter-grid">
           <div class="field">
@@ -296,7 +306,12 @@
           <button type="button" id="btn-clear-filters" class="btn-secondary">Filtreleri temizle</button>
         </div>
       </form>
-      <p id="empty-state" class="empty-state">Henüz işlem yok. Gelir veya gider eklemek için formu kullanın.</p>
+      <div id="empty-state" class="empty-state">
+        <p id="empty-state-text" class="empty-state-text">Henüz işlem yok. Yurt ve kampüs örnek verisini tek tıkla yükleyebilir veya formu kullanabilirsiniz.</p>
+        <div class="empty-state-actions">
+          <button type="button" id="btn-load-sample-empty">Örnek veri yükle</button>
+        </div>
+      </div>
       <p id="filter-empty" class="empty-state" hidden>Filtrelere uyan işlem yok. Filtreleri temizleyerek tüm kayıtları görebilirsiniz.</p>
       <div id="undo-bar" class="undo-bar" role="status" hidden>
         <p id="undo-text" class="undo-text"></p>
@@ -313,6 +328,7 @@
   <script src="js/chart.js"></script>
   <script src="js/trend.js"></script>
   <script src="js/filters.js"></script>
+  <script src="js/sample.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
