@@ -39,12 +39,27 @@
     note.className = "tx-note";
     note.textContent = item.note;
 
+    const tags = document.createElement("div");
+    tags.className = "tx-tags";
+
+    const kindTag = document.createElement("span");
+    kindTag.className = "tx-tag";
+    kindTag.dataset.kind = item.type === "income" ? "income" : "expense";
+    kindTag.textContent = item.type === "income" ? "Gelir" : "Gider";
+
+    const categoryTag = document.createElement("span");
+    categoryTag.className = "tx-tag tx-tag-category";
+    categoryTag.textContent = typeof item.category === "string" && item.category ? item.category : "Diğer";
+
+    tags.appendChild(kindTag);
+    tags.appendChild(categoryTag);
+
     const meta = document.createElement("span");
     meta.className = "tx-meta";
-    const kind = item.type === "income" ? "Gelir" : "Gider";
-    meta.textContent = kind + " · " + item.category + " · " + formatDate(item.date);
+    meta.textContent = formatDate(item.date);
 
     main.appendChild(note);
+    main.appendChild(tags);
     main.appendChild(meta);
 
     const side = document.createElement("div");

@@ -7,6 +7,7 @@
   const MAX_AMOUNT = 10000000;
   const MAX_NOTE = 80;
   const MAX_CATEGORY = 40;
+  const MAX_CATEGORIES = 24;
   const MAX_ID = 64;
   const CATEGORIES = ["Yemek", "Ulaşım", "Barınma", "Eğitim", "Abonelik", "Burs", "Diğer"];
 
@@ -15,6 +16,7 @@
       version: 1,
       budget: DEFAULT_BUDGET,
       theme: "dark",
+      categories: CATEGORIES.slice(),
       items: []
     };
   }
@@ -73,8 +75,141 @@
     return value === "light" ? "light" : "dark";
   }
 
-  function isAllowedCategory(value) {
-    return CATEGORIES.indexOf(value) !== -1;
+  function categoryKey(value) {
+    return String(value || "").toLocaleLowerCase("tr-TR");
+  }
+
+  function isDefaultCategory(value) {
+    const key = categoryKey(value);
+    for (let i = 0; i < CATEGORIES.length; i += 1) {
+      if (categoryKey(CATEGORIES[i]) === key) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function findCategoryName(list, value) {
+    if (!Array.isArray(list) || typeof value !== "string") {
+      return null;
+    }
+    const key = categoryKey(value);
+    for (let i = 0; i < list.length; i += 1) {
+      if (typeof list[i] === "string" && categoryKey(list[i]) === key) {
+        return list[i];
+      }
+    }
+    return null;
+  }
+
+  function parseCategoryInput(raw) {
+    if (typeof raw !== "string") {
+      return null;
+    }
+    const text = raw.replace(/\s+/g, " ").trim();
+    if (!text || text.length > MAX_CATEGORY) {
+      return null;
+    }
+    if (/[\u0000-\u001F\u007F<>]/.test(text)) {
+      return null;
+    }
+    return text;
+  }
+
+  function validateCategoryName(raw, existing) {
+    const list = Array.isArray(existing) ? existing : CATEGORIES;
+    if (typeof raw !== "string") {
+      return { ok: false, name: null, error: "Kategori adı metin olmalı." };
+    }
+    const trimmed = raw.replace(/\s+/g, " ").trim();
+    if (!trimmed) {
+      return { ok: false, name: null, error: "Kategori adı boş olamaz." };
+    }
+    if (trimmed.length > MAX_CATEGORY) {
+      return { ok: false, name: null, error: "Kategori adı en fazla 40 karakter olabilir." };
+    }
+    const name = parseCategoryInput(raw);
+    if (!name) {
+      return { ok: false, name: null, error: "Kategori adında geçersiz karakter var." };
+    }
+    if (list.length >= MAX_CATEGORIES) {
+      return { ok: false, name: null, error: "Kategori sınırına ulaşıldı." };
+    }
+    if (findCategoryName(list, name)) {
+      return { ok: false, name: null, error: "Bu kategori zaten var." };
+    }
+    return { ok: true, name: name, error: null };
+  }
+
+  function normalizeCategories(raw, items) {
+    const categories = CATEGORIES.slice();
+    const seen = {};
+    let recovered = false;
+
+    for (let i = 0; i < categories.length; i += 1) {
+      seen[categoryKey(categories[i])] = true;
+    }
+
+    function tryAdd(name) {
+      const clean = parseCategoryInput(name);
+      if (!clean) {
+        return false;
+      }
+      const key = categoryKey(clean);
+      if (seen[key]) {
+        return true;
+      }
+      if (categories.length >= MAX_CATEGORIES) {
+        return false;
+      }
+      seen[key] = true;
+      categories.push(clean);
+      return true;
+    }
+
+    if (Array.isArray(raw)) {
+      if (raw.length > MAX_CATEGORIES) {
+        recovered = true;
+      }
+      const limit = Math.min(raw.length, MAX_CATEGORIES * 2);
+      for (let i = 0; i < limit; i += 1) {
+        if (typeof raw[i] !== "string") {
+          recovered = true;
+          continue;
+        }
+        const clean = parseCategoryInput(raw[i]);
+        if (!clean) {
+          recovered = true;
+          continue;
+        }
+        if (seen[categoryKey(clean)]) {
+          continue;
+        }
+        if (!tryAdd(clean)) {
+          recovered = true;
+        }
+      }
+    } else if (raw != null) {
+      recovered = true;
+    }
+
+    if (Array.isArray(items)) {
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i];
+        if (!item || typeof item.category !== "string") {
+          continue;
+        }
+        if (seen[categoryKey(item.category)]) {
+          continue;
+        }
+        if (!tryAdd(item.category)) {
+          item.category = "Diğer";
+          recovered = true;
+        }
+      }
+    }
+
+    return { categories: categories, recovered: recovered };
   }
 
   function parseAmountInput(raw) {
@@ -122,7 +257,7 @@
     return ("item-" + Date.now().toString(36) + "-" + rand).slice(0, MAX_ID);
   }
 
-  function validateItemInput(raw, existingId) {
+  function validateItemInput(raw, existingId, allowedCategories) {
     const errors = {};
     if (!isPlainObject(raw)) {
       return { ok: false, item: null, errors: { form: "Geçersiz form verisi." } };
@@ -138,8 +273,12 @@
       errors.amount = "Tutar 0'dan büyük olmalı ve en fazla iki ondalık içermelidir.";
     }
 
-    const category = asSafeString(raw.category, MAX_CATEGORY);
-    if (!category || !isAllowedCategory(category)) {
+    const allowed = Array.isArray(allowedCategories) && allowedCategories.length
+      ? allowedCategories
+      : CATEGORIES;
+    const parsedCategory = parseCategoryInput(raw.category);
+    const category = parsedCategory ? findCategoryName(allowed, parsedCategory) : null;
+    if (!category) {
       errors.category = "Listeden bir kategori seçin.";
     }
 
@@ -199,7 +338,7 @@
       return null;
     }
 
-    const category = asSafeString(raw.category, MAX_CATEGORY) || "Diğer";
+    const category = parseCategoryInput(raw.category) || asSafeString(raw.category, MAX_CATEGORY) || "Diğer";
     const note = asSafeString(raw.note, MAX_NOTE) || "Kayıt";
     const rawId =
       typeof raw.id === "string" || typeof raw.id === "number" ? String(raw.id) : "";
@@ -260,11 +399,27 @@
       recovered = true;
     }
 
+    const categoryResult = normalizeCategories(input.categories, items);
+    if (categoryResult.recovered) {
+      recovered = true;
+    }
+
+    for (let i = 0; i < items.length; i += 1) {
+      const canonical = findCategoryName(categoryResult.categories, items[i].category);
+      if (canonical) {
+        items[i].category = canonical;
+      } else {
+        items[i].category = "Diğer";
+        recovered = true;
+      }
+    }
+
     return {
       state: {
         version: 1,
         budget: budget,
         theme: theme,
+        categories: categoryResult.categories,
         items: items
       },
       droppedItems: droppedItems,
@@ -329,11 +484,15 @@
     STORAGE_KEY: STORAGE_KEY,
     MAX_ITEMS: MAX_ITEMS,
     MAX_NOTE: MAX_NOTE,
+    MAX_CATEGORY: MAX_CATEGORY,
+    MAX_CATEGORIES: MAX_CATEGORIES,
     CATEGORIES: CATEGORIES.slice(),
     defaultState: defaultState,
     safeParseJson: safeParseJson,
     normalizeState: normalizeState,
     validateItemInput: validateItemInput,
+    validateCategoryName: validateCategoryName,
+    isDefaultCategory: isDefaultCategory,
     todayStamp: todayStamp,
     loadState: loadState,
     saveState: saveState

@@ -116,6 +116,27 @@
           </div>
         </form>
         <p id="form-status" class="form-status" role="status"></p>
+
+        <div class="category-panel">
+          <h3 id="category-tags-title">Kategori etiketleri</h3>
+          <ul id="category-tags" class="category-tags" aria-labelledby="category-tags-title"></ul>
+          <form id="category-form" class="category-form" novalidate>
+            <label for="custom-category">Özel kategori ekle</label>
+            <div class="category-add-row">
+              <input
+                id="custom-category"
+                name="customCategory"
+                type="text"
+                maxlength="40"
+                autocomplete="off"
+                aria-describedby="err-custom-category"
+              />
+              <button type="submit" id="btn-add-category">Ekle</button>
+            </div>
+            <p id="err-custom-category" class="field-error" hidden></p>
+            <p id="category-status" class="form-status" role="status"></p>
+          </form>
+        </div>
       </article>
 
       <article class="card">
@@ -137,6 +158,7 @@
   </main>
 
   <script src="js/storage.js"></script>
+  <script src="js/categories.js"></script>
   <script src="js/list.js"></script>
   <script src="app.js"></script>
 </body>

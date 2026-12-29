@@ -20,15 +20,24 @@
   const undoText = document.getElementById("undo-text");
   const undoButton = document.getElementById("btn-undo");
   const formTitle = document.getElementById("form-title");
+  const categoryForm = document.getElementById("category-form");
+  const customCategoryInput = document.getElementById("custom-category");
+  const customCategoryError = document.getElementById("err-custom-category");
+  const categoryStatus = document.getElementById("category-status");
+  const categoryTags = document.getElementById("category-tags");
   const storage = window.BudgetStorage;
   const listApi = window.BudgetList;
+  const categoryApi = window.BudgetCategories;
 
-  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi) {
+  if (!themeButton || !statusBanner || !emptyState || !storage || !listApi || !categoryApi) {
     return;
   }
 
   const loaded = storage.loadState();
   let state = loaded.state;
+  if (!Array.isArray(state.categories) || state.categories.length === 0) {
+    state.categories = storage.CATEGORIES.slice();
+  }
   let themeNote = "";
   let editingId = null;
   let pendingUndo = null;
@@ -84,6 +93,68 @@
     }
   }
 
+  function snapshotState(overrides) {
+    const next = {
+      version: 1,
+      budget: state.budget,
+      theme: state.theme,
+      categories: state.categories,
+      items: state.items
+    };
+    if (overrides && typeof overrides === "object") {
+      if (Object.prototype.hasOwnProperty.call(overrides, "budget")) {
+        next.budget = overrides.budget;
+      }
+      if (Object.prototype.hasOwnProperty.call(overrides, "theme")) {
+        next.theme = overrides.theme;
+      }
+      if (Object.prototype.hasOwnProperty.call(overrides, "categories")) {
+        next.categories = overrides.categories;
+      }
+      if (Object.prototype.hasOwnProperty.call(overrides, "items")) {
+        next.items = overrides.items;
+      }
+    }
+    return next;
+  }
+
+  function currentCategoryValue() {
+    return categoryInput ? categoryInput.value : "Yemek";
+  }
+
+  function renderCategories(selected) {
+    const selectedName = typeof selected === "string" && selected ? selected : currentCategoryValue();
+    categoryApi.renderSelect(categoryInput, state.categories, selectedName);
+    categoryApi.renderTags(categoryTags, state.categories);
+  }
+
+  function setCategoryStatus(message) {
+    if (categoryStatus) {
+      categoryStatus.textContent = message || "";
+    }
+  }
+
+  function clearCustomCategoryError() {
+    if (customCategoryError) {
+      customCategoryError.hidden = true;
+      customCategoryError.textContent = "";
+    }
+    if (customCategoryInput) {
+      customCategoryInput.removeAttribute("aria-invalid");
+    }
+  }
+
+  function showCustomCategoryError(message) {
+    if (customCategoryError) {
+      customCategoryError.hidden = false;
+      customCategoryError.textContent = message;
+    }
+    if (customCategoryInput) {
+      customCategoryInput.setAttribute("aria-invalid", "true");
+      customCategoryInput.focus();
+    }
+  }
+
   function renderStoredSummary() {
     const totals = summarize(state.items);
     const balance = state.budget + totals.income - totals.expense;
@@ -94,6 +165,7 @@
     if (kpiBalance) kpiBalance.textContent = formatMoney(balance);
     if (kpiDaily) kpiDaily.textContent = formatMoney(daily);
 
+    renderCategories();
     renderTransactionList();
   }
 
@@ -145,6 +217,7 @@
     if (amountInput) {
       amountInput.value = String(item.amount).replace(".", ",");
     }
+    renderCategories(item.category);
     if (categoryInput) {
       categoryInput.value = item.category;
     }
@@ -323,6 +396,7 @@
     if (dateInput) {
       dateInput.value = storage.todayStamp();
     }
+    renderCategories("Yemek");
     if (categoryInput) {
       categoryInput.value = "Yemek";
     }
@@ -359,7 +433,8 @@
         note: noteInput ? noteInput.value : "",
         date: dateInput ? dateInput.value : ""
       },
-      isEdit ? editingId : null
+      isEdit ? editingId : null,
+      state.categories
     );
 
     if (!result.ok) {
@@ -383,12 +458,7 @@
       nextItems = state.items.concat([result.item]);
     }
 
-    const normalized = storage.normalizeState({
-      version: 1,
-      budget: state.budget,
-      theme: state.theme,
-      items: nextItems
-    });
+    const normalized = storage.normalizeState(snapshotState({ items: nextItems }));
 
     const expectedCount = isEdit ? state.items.length : state.items.length + 1;
     if (normalized.state.items.length !== expectedCount) {
@@ -472,12 +542,7 @@
     const insertAt = Math.max(0, Math.min(pendingUndo.index, state.items.length));
     const nextItems = state.items.slice();
     nextItems.splice(insertAt, 0, restored);
-    const normalized = storage.normalizeState({
-      version: 1,
-      budget: state.budget,
-      theme: state.theme,
-      items: nextItems
-    });
+    const normalized = storage.normalizeState(snapshotState({ items: nextItems }));
     if (normalized.state.items.length !== state.items.length + 1) {
       setBanner("Durum: Kayıt geri alınamadı.", "warn");
       return;
@@ -506,9 +571,61 @@
     }
   }
 
+  function handleCategorySubmit(event) {
+    event.preventDefault();
+    clearCustomCategoryError();
+    setCategoryStatus("");
+
+    const result = storage.validateCategoryName(
+      customCategoryInput ? customCategoryInput.value : "",
+      state.categories
+    );
+    if (!result.ok) {
+      showCustomCategoryError(result.error || "Kategori eklenemedi.");
+      setBanner("Durum: Özel kategori eklenemedi.", "warn");
+      return;
+    }
+
+    const previousCategories = state.categories;
+    const nextCategories = state.categories.concat([result.name]);
+    const normalized = storage.normalizeState(snapshotState({ categories: nextCategories }));
+    if (normalized.state.categories.indexOf(result.name) === -1) {
+      showCustomCategoryError("Kategori şema doğrulamasından geçmedi.");
+      setBanner("Durum: Özel kategori eklenemedi.", "warn");
+      return;
+    }
+
+    state.categories = normalized.state.categories;
+    if (!persistState()) {
+      state.categories = previousCategories;
+      showCustomCategoryError("Kategori yerel depoya yazılamadı.");
+      setBanner("Durum: Özel kategori kaydedilemedi.", "warn");
+      return;
+    }
+
+    if (loaded.meta.source === "empty") {
+      loaded.meta.source = "ok";
+    }
+    loaded.meta.recovered = false;
+
+    if (customCategoryInput) {
+      customCategoryInput.value = "";
+    }
+    renderCategories(result.name);
+    setCategoryStatus(result.name + " kategorisi eklendi.");
+    setBanner("Durum: " + result.name + " kategorisi eklendi. " + dataStatusText(), "info");
+    if (customCategoryInput) {
+      customCategoryInput.focus();
+    }
+  }
+
   if (form && dateInput) {
     dateInput.value = storage.todayStamp();
     form.addEventListener("submit", handleSubmit);
+  }
+
+  if (categoryForm) {
+    categoryForm.addEventListener("submit", handleCategorySubmit);
   }
 
   if (cancelEditButton) {
